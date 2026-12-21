@@ -4,7 +4,7 @@
 
 ## On each i7
 
-1. Connect to the same trusted home network as the M5 Pro. Avoid the guest SSID. Plug into power and keep the lid open. On a mid-2015 15-inch Retina MacBook Pro, check [Apple's recall](https://support.apple.com/en-asia/15-inch-macbook-pro-battery-recall) before sustained use.
+1. Connect to the same trusted home network as the M5 Pro. Avoid the guest SSID. Keep the lid open and the Mac awake on battery or AC. On a mid-2015 15-inch Retina MacBook Pro, check [Apple's recall](https://support.apple.com/en-asia/15-inch-macbook-pro-battery-recall) before sustained use.
 2. In Big Sur open **Apple menu → System Preferences → Sharing**. Unlock if required. Set Computer Name to `dragon-warrior-3` on the first machine and `dragon-warrior-4` on the second. Click **Edit** under Computer Name if needed and confirm the local hostname shown ends in `dragon-warrior-3.local` or `dragon-warrior-4.local`. Enter only the short name before the suffix. On later systems use **System Settings → General → Sharing** for the local hostname.
 3. For the first login you can use an existing account. Run `whoami` in Terminal on that i7 to get its short username. For regular jobs create a **Standard** user called `batch` under System Preferences → Users & Groups. Give it a unique strong password.
 4. Back under **Sharing**, select **Remote Login** and **Only these users**. Click **+** and allow the chosen account. Leave full disk access unchecked. File Sharing, Screen Sharing, Remote Management and router forwarding are unnecessary. Remote Login enables TCP 22. If corporate or device management restricts it, use an approved network or account.

@@ -13,20 +13,20 @@ command -v avconvert
 command -v python3
 ```
 
-Record one row per physical Mac. The names below are placeholders. The exact model matters more than its year.
+The [21 December native tests](../TASKS.md#verified-native-results) confirmed the following host details. Free space reflects the test run. The last column describes the planned K3s role. Dragon 1 still needs its own inventory.
 
 | Mac and K3s node | Model identifier | macOS | Physical / logical CPU | HV | Free disk | Link | Role |
 |---|---|---|---|---|---|---|---|
-| dragon-warrior-1 | | | | | | Wi-Fi | i9 server |
-| dragon-warrior-2 | | | | | | Wi-Fi | Optional i9 worker |
-| dragon-warrior-3 | | | | | | Wi-Fi | First i7 worker |
-| dragon-warrior-4 | | | | | | Wi-Fi | Second i7 worker |
+| dragon-warrior-1 | Pending | Sequoia reported | Pending | Pending | Pending | Wi-Fi planned | i9 server |
+| dragon-warrior-2 | MacBookPro15,1 | 15.8.4 | 8 / 16 | Yes | 408 GiB | Wi-Fi | Optional i9 worker |
+| dragon-warrior-3 | MacBookPro11,3 | 11.7.11 | 4 / 8 | Yes | 435 GiB | Wi-Fi | First i7 worker |
+| dragon-warrior-4 | MacBookPro11,3 | 11.7.11 | 4 / 8 | Yes | 205 GiB | Wi-Fi | Second i7 worker |
 
 - For an Intel machine, expect `x86_64` and `kern.hv_support: 1`. Zero or an unavailable check means investigate the actual model before attempting virtualization. If hardware acceleration is unavailable, keep the SSH route. CPU emulation is a poor compute worker.
 - Apple offered Core i9 MacBook Pros in 2018. A reported i9 warrants identifying the machine, particularly before assuming older firmware or attempting external boot. Check Apple's [T2 list](https://support.apple.com/en-us/103265). A T2 Mac can still use the VM path.
 - Check Software Update for the latest compatible macOS for each model. Apple lists Big Sur 11.7.11 in February 2026 with no published CVE entries. One update does not establish regular security coverage. Limit legacy hosts to the trusted home lab and trusted files.
 - For a 15-inch Retina MacBook Pro from mid-2015, check the [Apple battery recall](https://support.apple.com/15-inch-macbook-pro-battery-recall) privately before sustained use. Stop using an affected unit and follow Apple's guidance. Keep cooling vents clear. Avoid a laptop with a damaged or swollen battery.
-- Start on AC power with the lid open. In Battery or Energy Saver, prevent automatic sleep while plugged in and allow the display to turn off. For a short attended trial run `caffeinate -i -t 3600` in another Terminal window. Test lid behavior, power return and an actual host reboot. A booted FileVault Mac may need local unlock and a UTM session before its VM returns.
+- Keep the lid open and the Mac awake on battery or AC. For a short attended trial run `caffeinate -i -t 3600` in another Terminal window. Before unattended work, review sleep settings and test lid behavior, power return and an actual host reboot. A booted FileVault Mac may need local unlock and a UTM session before its VM returns.
 - Check the first i9 for uptime, stable Wi-Fi, SSD space and cooling before making it the server. Benchmark CPU speed after this decision. A VM with a 64 GiB virtual disk may grow toward that size. Keep extra host free space for updates and snapshots.
 
 ## A · Native SSH workers
@@ -46,7 +46,7 @@ cat ~/.ssh/maclab_ed25519.pub
 
 3. While signed in locally as the worker account, append that one **public** key line to `~/.ssh/authorized_keys`. Use `mkdir -p ~/.ssh && chmod 700 ~/.ssh` first, then `chmod 600 ~/.ssh/authorized_keys`. Keep existing keys intact. Never copy a private key to a worker.
 4. Inspect the host key locally on the target with `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` as an administrator. Merge the chosen blocks from [ssh-config.example](../ssh-config.example) into `~/.ssh/config` on the M5. Set `chmod 600 ~/.ssh/config`. Run `ssh dragon-warrior-3 hostname` interactively and compare the fingerprint before accepting. Repeat for each alias and each controller. The launcher requires known host keys and non-interactive login.
-5. Run `./lab probe dragon-warrior-3`. The probe needs no Python on the old Mac. For Python work install the [official 3.14 universal2 installer](https://www.python.org/downloads/macos/) for Intel and Apple Silicon, checking the release's minimum OS. Confirm `ssh dragon-warrior-3 /usr/local/bin/python3 -V`. If installed elsewhere, pass `--python /absolute/path/to/python3`.
+5. Run `./lab probe dragon-warrior-3`. The probe needs no Python on the old Mac. Dragons 2–4 already have Python 3.14.11 in the benchmark accounts. Use the same accounts on the M5 so the launcher can find the per-user interpreter. For a new account, use the [benchmark installer](../README.md#run-the-i7-benchmark-without-a-terminal) on a supported target or a compatible [universal2 installer](https://www.python.org/downloads/macos/). For a custom location, pass `--python /absolute/path/to/python3` to `./lab ssh`.
 
 ```sh
 ./lab ssh examples/shards.py --parts 2 --hosts dragon-warrior-3
@@ -65,7 +65,7 @@ The launcher queues one item per alias and gives the next item to whichever host
 |---|---:|---:|---:|---|
 | First i9 server | 2 | 6 GiB | 64 GiB | Enough for the API, SQLite and modest jobs |
 | Two physical cores | 2 | 6 GiB | 40–64 GiB | Leave headroom for macOS |
-| Four or more physical cores | 3 or 4 | 8 GiB | 64 GiB | Start with two CPU jobs and measure |
+| Dragons 2–4 as workers | 2 | 6 GiB | 64 GiB | Measure the pilot first. Trial 3 or 4 vCPUs and 8 GiB only with host headroom |
 
 4. First test **Bridged** with the Wi-Fi interface. If it fails, use Shared Network to test one VM or try a wired bridge. See [networking](02-network.md) before installation. A new guest needs a unique NIC address, hostname, SSH host keys and machine identity. Install guests independently until cloning is deliberately handled.
 5. Install only into the VM's virtual disk. Set the Debian hostname to `vm-dragon-warrior-N` using the number from the inventory above. For example, the first i9 guest is `vm-dragon-warrior-1` and registers with K3s as `dragon-warrior-1`. Create `operator`, leave the root password blank if using Debian's sudo setup, select SSH server and standard system utilities and deselect desktop environments. Eject the ISO, reboot and confirm `uname -m` reports `x86_64`.

@@ -1,6 +1,6 @@
 # 5 · Compatibility and primary sources
 
-Checked 21 December 2026. Check the displayed OS floor and release notes again when installing. Exact Mac models, installed OS builds, Ethernet support and measured throughput are still unknown.
+Checked 21 December 2026. Recheck the OS floor and release notes when installing. See the [host inventories](../inventory/) and [verified native measurements](../TASKS.md#verified-native-results) for Dragons 2–4. Dragon 1's inventory, wired networking and guest throughput remain open. The [JSONL source index](../references.jsonl) includes a summary and five key points per entry.
 
 ## Software choices
 
