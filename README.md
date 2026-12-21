@@ -1,17 +1,21 @@
 # Mac cluster
 
-**Start with the Sequoia i9, dragon-warrior-1.** Run the [Mac inventory](#collect-the-mac-inventory) and [one-node acceptance test](#test-the-i9-before-adding-workers) first. The M5 Pro controls the lab. Windows is optional. For native jobs on the i7s, [set up SSH](docs/00-first-contact.md) and [double-click Start-i7.cmd](#run-the-i7-benchmark-without-a-terminal).
+**[Project tasks and verified results](TASKS.md)** · 21 December 2026
+
+Dragons 2, 3 and 4 passed the native Python, CPU and video tests from Windows over Wi-Fi. To repeat them, run [Start-dragon-2.cmd](#run-the-tests-on-dragon-2) and [Start-i7.cmd](#run-the-i7-benchmark-without-a-terminal). Each accepts battery or AC power.
+
+**Next for Kubernetes** is the [Mac inventory](#collect-the-mac-inventory) on the Sequoia i9, `dragon-warrior-1`. Complete the [single-server test](#test-the-i9-before-adding-workers) before joining workers. M5 Pro setup and Wi-Fi measurements can proceed independently.
 
 ## Install by machine
 
-| Device | First step on the host | Later on the host | Inside the Debian 13 amd64 VM |
+| Device | Current state or first step | Next on the host | Planned Debian 13 amd64 VM role |
 |---|---|---|---|
 | M5 Pro | Built-in Terminal, SSH and Bonjour | Python 3.13 or 3.14 universal2 for `./lab`. Optional Buildx for custom images | No VM or K3s needed |
 | `dragon-warrior-1` (i9) | Inventory macOS 15 Sequoia, SSD, cooling and uptime | Current stable UTM. Native SSH optional | **K3s server**, SQLite, admin and submit logins |
-| `dragon-warrior-2` (optional i9) | Verify hardware and network | UTM or native jobs | K3s agent if available |
-| `dragon-warrior-3` (i7) | Remote Login at `dragon-warrior-3.local` | Python 3.14 for native jobs if needed, UTM for the VM | First K3s agent |
-| `dragon-warrior-4` (i7) | Remote Login at `dragon-warrior-4.local` | Same as `dragon-warrior-3` | Second K3s agent |
-| Windows | Built-in OpenSSH | Python 3.10+ for `lab.cmd`, optional Docker with WSL Ubuntu | No cluster role |
+| `dragon-warrior-2` (i9) | SSH, Python 3.14.11 and native video verified | Keep native jobs available. Compare a Sequoia UTM guest later | Optional K3s agent |
+| `dragon-warrior-3` (i7) | SSH, Python 3.14.11 and native video verified | Trial the Big Sur UTM build after the server passes | First K3s agent |
+| `dragon-warrior-4` (i7) | SSH, Python 3.14.11 and native video verified | Repeat the Dragon 3 setup with unique guest settings | Second K3s agent |
+| Windows | Secondary controller. OpenSSH and Python benchmarks passed | Verify all three `lab.cmd` aliases. Optional Docker with WSL Ubuntu | No cluster role |
 
 For Big Sur 11.3 or later in the 11.x series use [UTM 4.7.5 build 118](https://github.com/utmapp/UTM/releases/tag/v4.7.5). Use a compatible stable UTM on newer hosts. Inside Debian use OpenSSH server, CA certificates, curl, OpenSSL, Python 3, iptables and the [guest setup commands](docs/03-k3s.md). K3s supplies containerd, Flannel, DNS and kubectl. FFmpeg is optional on media workers. No Docker Desktop on the old hosts is required. During the pilot give the i9 server guest 2 vCPUs, 6 GiB RAM and a 64 GiB virtual SSD. Give each worker 2 vCPUs and 6 GiB first. Adjust after measuring.
 
@@ -40,10 +44,10 @@ For example, `ssh dragon-warrior-3` connects to macOS. Use `ssh vm-dragon-warrio
 
 | Track | First success | What can go wrong | Independent next move |
 |---|---|---|---|
-| A Â· Native SSH | A script runs on one Mac, then on two at once | Remote Login, keys, sleep, missing Python | Use the VM console to try B without enabling SSH on macOS |
-| B Â· K3s on macOS | A single Debian VM runs the service and six shards | Hypervisor, bridge, DHCP, thermal throttling | Keep A for this machine. Test shared networking inside one VM |
-| C Â· Native Linux | A spare external SSD boots Linux and sees Ethernet | Firmware, boot policy, drivers | Return to macOS. Join only proven Linux nodes |
-| D Â· Mixed | K3s processes CPU jobs while macOS handles a video preview | CPU, storage and network contention | Limit each host to one heavy workload at first |
+| A · Native SSH | A script runs on one Mac, then on two at once | Remote Login, keys, sleep, missing Python | Use the VM console to try B without enabling SSH on macOS |
+| B · K3s in a Linux VM | A single Debian VM runs the service and six shards | Hypervisor, bridge, DHCP, thermal throttling | Keep A for this machine. Test shared networking inside one VM |
+| C · Native Linux | A spare external SSD boots Linux and sees Ethernet | Firmware, boot policy, drivers | Return to macOS. Join only proven Linux nodes |
+| D · Mixed | K3s processes CPU jobs while macOS handles a video preview | CPU, storage and network contention | Limit each host to one heavy workload at first |
 
 1. [Identify the Macs and enable direct work](docs/01-macs.md). Inspect the exact macOS build and hypervisor support before choosing software.
 2. [Choose a network and diagnose failures](docs/02-network.md). Test the current Wi-Fi before considering Ethernet or a VPN.
@@ -72,7 +76,7 @@ The worker pool requires at least one joined agent. Omit `--pool worker` only fo
 - Administer only trusted machines on a private network. Remote jobs execute code. The starter isolates ordinary work but offers no guarantee against malicious tenants.
 - Inputs, credentials, VM disk images, workload results and real addresses stay out of source control. Keep hostname changes in `~/.ssh/config` and edited node settings under `private/`. Launch the cluster only after replacing the example addresses and interface names.
 - The M5 Pro can issue jobs without local `kubectl`. The SSH endpoint uses the client embedded in K3s. On Windows use `.\lab.cmd` with the same arguments, separate keys and aliases. The Windows wrapper accepts a `LAB_PYTHON` path, then checks the existing local Python 3.12.3 installation, the Python launcher and PATH. No PATH or global interpreter settings are changed.
-- No part of this folder automatically installs software, opens router ports, repartitions a disk, creates a repository or uploads files. The steps under installation are explicit commands for the chosen machines.
+- The benchmark launchers can install per-user Python and transfer test files to the selected Macs. The Dragon 2 launcher offers SSH key setup. Cluster installation and publication to GitHub are separate, explicit steps.
 
 ## Optional isolated Docker test
 
@@ -112,7 +116,7 @@ Read `review` first. Missing optional fields can be null or empty. App detection
 
 ## Test the i9 before adding workers
 
-1. Check that the report shows Intel x86_64, an i9, an available hypervisor, sufficient SSD space and AC power. Confirm the actual macOS 15 build. Keep the Mac awake on AC with ventilation and the lid open if applicable. Leave FileVault enabled.
+1. Check that the report shows Intel x86_64, an i9, an available hypervisor and sufficient SSD space. Confirm the actual macOS 15 build. Keep the Mac awake and ventilated with the lid open if applicable. Either power source works for a trial. Verify continuous uptime before relying on scheduled jobs. Leave FileVault enabled.
 2. Use [stable UTM for Sequoia](https://github.com/utmapp/UTM/releases/tag/v5.0.9-2) and [Debian 13 amd64 netinst](https://www.debian.org/releases/stable/debian-installer/). Follow [the VM steps](docs/01-macs.md) with Virtualize, QEMU, x86_64 and hardware acceleration. Start at 2 vCPUs, 6144 MiB of RAM, 64 GiB of virtual SSD, one virtio NIC, no guest desktop. Name Debian `vm-dragon-warrior-1` and keep the Kubernetes name `dragon-warrior-1`. Do not install the Big Sur build on Sequoia.
 3. Try bridged Wi-Fi first. Confirm a separate lease for the guest, reserve the guest address and verify SSH from the M5. If that fails, use Ethernet on the i9 or test one guest on Shared Network with [ProxyJump](docs/02-network.md#alternate-routes-when-bridging-fails). Keep inbound Internet forwarding off. Settle on a stable guest IP and interface before installing K3s. The jump option carries SSH only.
 4. On the M5 create separate admin and submit keys using [the key steps](docs/01-macs.md). The admin public key belongs in the guest operator account. The second public key is for labsubmit. Merge the relevant [aliases](ssh-config.example) and verify the guest host key. Follow [the Debian and server instructions](docs/03-k3s.md) through the login and renewal steps. Stop before joining an agent. Keep the nightly schedule suspended.
