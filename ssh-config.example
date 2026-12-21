@@ -1,0 +1,36 @@
+# Merge selected blocks into ~/.ssh/config on the M5 Pro.
+# For Windows use %USERPROFILE%\.ssh\config and a separate key pair.
+# If Bonjour fails replace .local names with reserved LAN IPs.
+# Place specific blocks before any broad Host * defaults.
+Host i7-1
+    HostName i7-1.local
+Host i7-2
+    HostName i7-2.local
+Host i9-1
+    HostName i9-1.local
+Host i9-2
+    HostName i9-2.local
+Host i7-1 i7-2 i9-1 i9-2
+    User batch
+    IdentityFile ~/.ssh/maclab_ed25519
+    IdentitiesOnly yes
+
+# Example guest addresses. Replace with actual unique VM addresses.
+Host lab-api
+    HostName 192.168.50.41
+    User labsubmit
+    IdentityFile ~/.ssh/maclab_ed25519
+    IdentitiesOnly yes
+
+Host lab-admin
+    HostName 192.168.50.41
+Host lab-w1
+    HostName 192.168.50.42
+Host lab-w2
+    HostName 192.168.50.43
+Host lab-w3
+    HostName 192.168.50.44
+Host lab-admin lab-w1 lab-w2 lab-w3
+    User operator
+    IdentityFile ~/.ssh/maclab_admin_ed25519
+    IdentitiesOnly yes

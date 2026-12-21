@@ -1,0 +1,10 @@
+[Unit]
+Description=Request a new short-lived maclab credential periodically
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=4h
+Unit=maclab-renew.service
+
+[Install]
+WantedBy=timers.target

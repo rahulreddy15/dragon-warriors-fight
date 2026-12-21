@@ -1,0 +1,19 @@
+# Adapt the LAN address and interface. For a NEW single-server cluster only.
+node-name: elm
+node-ip: "192.168.50.41"
+tls-san:
+  - "192.168.50.41"
+flannel-iface: enp0s1
+flannel-backend: vxlan
+cluster-cidr: "10.42.0.0/16"
+service-cidr: "10.43.0.0/16"
+cluster-dns: "10.43.0.10"
+agent-token-file: /etc/rancher/k3s/agent.secret
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+disable:
+  - traefik
+  - servicelb
+kubelet-arg:
+  - "system-reserved=cpu=250m,memory=512Mi"
+  - "kube-reserved=cpu=250m,memory=1Gi"

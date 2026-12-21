@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh maclab submission credentials
+After=k3s.service
+ConditionPathExists=/etc/rancher/k3s/k3s.yaml
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/maclab/renew.py
+UMask=0077

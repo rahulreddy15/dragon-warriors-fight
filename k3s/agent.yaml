@@ -1,0 +1,11 @@
+# Each worker needs its own unique name and stable guest address.
+server: "https://192.168.50.41:6443"
+token-file: /etc/rancher/k3s/agent.join
+node-name: ash
+node-ip: "192.168.50.42"
+flannel-iface: enp0s1
+node-label:
+  - "maclab.pool=worker"
+kubelet-arg:
+  - "system-reserved=cpu=250m,memory=512Mi"
+  - "kube-reserved=cpu=150m,memory=512Mi"

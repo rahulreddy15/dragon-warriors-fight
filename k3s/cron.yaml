@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-check
+  namespace: maclab
+spec:
+  schedule: "15 2 * * *"
+  timeZone: Asia/Kolkata
+  suspend: true
+  startingDeadlineSeconds: 600
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 345600
+      template:
+        metadata:
+          labels: {app: nightly}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/os: linux
+            kubernetes.io/arch: amd64
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: check
+              image: docker.io/library/python:3.13-slim-trixie
+              imagePullPolicy: IfNotPresent
+              command:
+                - python
+                - -Bu
+                - -c
+                - |
+                  from urllib.request import urlopen
+                  with urlopen("http://echo.maclab.svc.cluster.local:8080/data", timeout=10) as response:
+                      if response.read() != b"x" * 262144:
+                          raise RuntimeError("Unexpected echo payload")
+                  print("OK: service DNS and 256 KiB transfer")
+              resources:
+                requests: {cpu: 100m, memory: 64Mi}
+                limits: {cpu: 250m, memory: 128Mi}
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: ["ALL"]}
