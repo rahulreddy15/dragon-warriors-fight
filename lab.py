@@ -28,7 +28,9 @@ if [ "$(uname -s)" = Darwin ]; then
   done
   df -h "$HOME"
   command -v avconvert || true
-  if [ -x /usr/local/bin/python3 ]; then /usr/local/bin/python3 -V; fi
+  for binary in "$HOME/.local/share/dragon-warriors/cpython-3.14-20261215/bin/python3" /usr/local/bin/python3; do
+    if [ -x "$binary" ]; then "$binary" -V; break; fi
+  done
 else
   hostname
   nproc
@@ -171,7 +173,13 @@ def run_batch(a):
             if a.action == "local":
                 sp.run([sys.executable, "-B", "-u", "-"], env={**os.environ, **env}, check=True, **opts)
             else:
-                cmd = ["env", *[f"{k}={v}" for k, v in env.items()], a.python, "-B", "-u", "-"]
+                cmd = ["env", *[f"{k}={v}" for k, v in env.items()]]
+                if a.python:
+                    cmd.extend([a.python, "-B", "-u", "-"])
+                else:
+                    cmd.extend(["/bin/sh", "-c",
+                                'py="$HOME/.local/share/dragon-warriors/cpython-3.14-20261215/bin/python3"; '
+                                '[ -x "$py" ] || py=/usr/local/bin/python3; exec "$py" -B -u -'])
                 remote(host, shlex.join(cmd), **opts)
     if a.action == "local":
         if not 1 <= a.parallel <= 32:
@@ -247,7 +255,7 @@ def parser():
         sub[n].add_argument("--image", default=IMAGE, help="trusted amd64 image with python on PATH")
     for n in ("ssh", "video"):
         sub[n].add_argument("--hosts", nargs="+", required=True, type=alias)
-    sub["ssh"].add_argument("--python", default="/usr/local/bin/python3", help="absolute interpreter on workers")
+    sub["ssh"].add_argument("--python", help="override the per-user or /usr/local/bin/python3 interpreter")
     sub["video"].add_argument("files", nargs="+")
     sub["video"].add_argument("--engine", choices=["avconvert", "ffmpeg"], default="avconvert")
     sub["collect"].add_argument("name", type=alias)
