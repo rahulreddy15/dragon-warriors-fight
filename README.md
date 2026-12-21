@@ -1,13 +1,13 @@
 # Mac cluster
 
-**Start here with no downloads.** [Make both i7 Macs visible over Wi-Fi](docs/00-first-contact.md). Check SSH connectivity before installing any virtualization software. The first i9 is reserved for the K3s control server. If it has not arrived yet, the two i7s can already take direct SSH jobs. The M5 Pro is the primary console. The Windows computer is a secondary console and optional test system.
+**Start with the Sequoia i9, dragon-warrior-1.** Run the [Mac inventory](#collect-the-mac-inventory) and [one-node acceptance test](#test-the-i9-before-adding-workers) first. The M5 Pro controls the lab. Windows is optional. Keep [direct SSH on the i7s](docs/00-first-contact.md) available independently.
 
 ## Install by machine
 
 | Device | First step on the host | Later on the host | Inside the Debian 13 amd64 VM |
 |---|---|---|---|
 | M5 Pro | Built-in Terminal, SSH and Bonjour | Python 3.13 or 3.14 universal2 for `./lab`. Optional Buildx for custom images | No VM or K3s needed |
-| `dragon-warrior-1` (i9) | Check OS, SSD, cooling and uptime | UTM. Native SSH optional | **K3s server**, SQLite, admin and submit logins |
+| `dragon-warrior-1` (i9) | Inventory macOS 15 Sequoia, SSD, cooling and uptime | Current stable UTM. Native SSH optional | **K3s server**, SQLite, admin and submit logins |
 | `dragon-warrior-2` (optional i9) | Verify hardware and network | UTM or native jobs | K3s agent if available |
 | `dragon-warrior-3` (i7) | Remote Login at `dragon-warrior-3.local` | Python 3.14 for native jobs if needed, UTM for the VM | First K3s agent |
 | `dragon-warrior-4` (i7) | Remote Login at `dragon-warrior-4.local` | Same as `dragon-warrior-3` | Second K3s agent |
@@ -70,10 +70,70 @@ The worker pool requires at least one joined agent. Omit `--pool worker` only fo
 ## Boundaries
 
 - Administer only trusted machines on a private network. Remote jobs execute code. The starter isolates ordinary work but offers no guarantee against malicious tenants.
-- Inputs, credentials, VM disk images, results and real addresses stay out of source control. Keep hostname changes in `~/.ssh/config` and edited node settings under `private/`. Launch the cluster only after replacing the example addresses and interface names.
+- Inputs, credentials, VM disk images, workload results and real addresses stay out of source control. Keep hostname changes in `~/.ssh/config` and edited node settings under `private/`. Launch the cluster only after replacing the example addresses and interface names.
 - The M5 Pro can issue jobs without local `kubectl`. The SSH endpoint uses the client embedded in K3s. On Windows use `.\lab.cmd` with the same arguments, separate keys and aliases. The Windows wrapper accepts a `LAB_PYTHON` path, then checks the existing local Python 3.12.3 installation, the Python launcher and PATH. No PATH or global interpreter settings are changed.
 - No part of this folder automatically installs software, opens router ports, repartitions a disk, creates a repository or uploads files. The steps under installation are explicit commands for the chosen machines.
 
 ## Optional isolated Docker test
 
-This is independent of discovering the Macs and deploying K3s. In Ubuntu 22.04.5 under WSL, open the project at `/mnt/c/Users/rahul/OneDrive/Desktop/dragon-warriors-fight`. Run `python3 tests/docker_smoke.py --plan` to inspect the intended image. Run `python3 tests/docker_smoke.py` with an available Docker Linux engine to execute the same generated worker command. It pulls the official Python image if missing, runs two temporary, network-isolated containers and checks the combined result. To test video after building the image in the [workloads guide](docs/04-workloads.md), use `python3 tests/docker_smoke.py --video`. No cluster or administrative kubeconfig is used.
+This is independent of discovering the Macs and deploying K3s. In Ubuntu 22.04.5 under WSL, open the project at `/mnt/c/Users/<user>/OneDrive/Desktop/dragon-warriors-fight`. Run `python3 tests/docker_smoke.py --plan` to inspect the intended image. Run `python3 tests/docker_smoke.py` with an available Docker Linux engine to execute the same generated worker command. It pulls the official Python image if missing, runs two temporary, network-isolated containers and checks the combined result. To test video after building the image in the [workloads guide](docs/04-workloads.md), use `python3 tests/docker_smoke.py --video`. No cluster or administrative kubeconfig is used.
+
+## Collect the Mac inventory
+
+Start on the **physical i9** in Terminal. The standalone [collector](mac-inventory.sh) uses built-in macOS commands. No sudo, Git, Python, Node, Remote Login or VM is needed for this step. If you already have the checkout, skip the download and run the last two commands from its root.
+
+~~~sh
+mkdir -p ~/dragon-inventory
+cd ~/dragon-inventory
+curl -fL https://raw.githubusercontent.com/rahulreddy15/dragon-warriors-fight/de059ee85a21b650f0de3b6ab7b47d8efee3a111/mac-inventory.sh -o mac-inventory.sh
+shasum -a 256 mac-inventory.sh
+~~~
+
+The SHA-256 of that version is `666603074a5dcd4561c62ddb1ab813659ff1d06ad271401a6f20f67931caf4db`. Check it before running the downloaded script.
+
+~~~sh
+sh mac-inventory.sh dragon-warrior-1
+cat inventory/dragon-warrior-1.json
+~~~
+
+Use `dragon-warrior-3` on the first i7, `dragon-warrior-4` on the second i7 and `dragon-warrior-2` only on the optional second i9. The argument labels the report. It leaves the hostname and all system settings alone. It replaces the previous report for that node on success. With `--stdout` the script only prints JSON. Later, when an SSH alias already works, the M5 can run `ssh dragon-warrior-3 'sh -s -- dragon-warrior-3 --stdout' < mac-inventory.sh`.
+
+**This repository is public.** Review the JSON locally. It reveals the collection time, system build, model, installed tool indicators, capacity, link type, battery and sleep details. The collector selects fields and omits serial numbers, UUIDs, host and user names, Wi-Fi names, addresses and raw command output. It never sends the report. Keep anything sensitive under `private/` and avoid uploading a full System Information report. To share a reviewed file without installing Git on each Mac, copy it to the M5 checkout under `inventory/` or use GitHub's file upload page. From an authenticated clone on main, stage one report at a time.
+
+~~~sh
+git pull --ff-only
+git add -- inventory/dragon-warrior-1.json
+git diff --cached -- inventory/dragon-warrior-1.json
+git commit -m "Record dragon-warrior-1 hardware" -- inventory/dragon-warrior-1.json
+git push origin main
+~~~
+
+Read `review` first. Missing optional fields can be null or empty. App detection checks the standard system and user Applications folders. Command presence does not prove that an engine is running. The route check looks for non-default IPv4 routes on macOS overlapping the default pod and service ranges. Recheck the guest and any VPN separately. The 80 GiB free-space prompt budgets 64 GiB of possible VM disk growth plus host headroom. Neither that heuristic nor an empty review list proves the VM can start. Battery recalls and hardware safety checks remain local.
+
+## Test the i9 before adding workers
+
+1. Check that the report shows Intel x86_64, an i9, an available hypervisor, sufficient SSD space and AC power. Confirm the actual macOS 15 build. Keep the Mac awake on AC with ventilation and the lid open if applicable. Leave FileVault enabled.
+2. Use [stable UTM for Sequoia](https://github.com/utmapp/UTM/releases/tag/v5.0.9-2) and [Debian 13 amd64 netinst](https://www.debian.org/releases/stable/debian-installer/). Follow [the VM steps](docs/01-macs.md) with Virtualize, QEMU, x86_64 and hardware acceleration. Start at 2 vCPUs, 6144 MiB of RAM, 64 GiB of virtual SSD, one virtio NIC, no guest desktop. Name Debian `vm-dragon-warrior-1` and keep the Kubernetes name `dragon-warrior-1`. Do not install the Big Sur build on Sequoia.
+3. Try bridged Wi-Fi first. Confirm a separate lease for the guest, reserve the guest address and verify SSH from the M5. If that fails, use Ethernet on the i9 or test one guest on Shared Network with [ProxyJump](docs/02-network.md#alternate-routes-when-bridging-fails). Keep inbound Internet forwarding off. Settle on a stable guest IP and interface before installing K3s. The jump option carries SSH only.
+4. On the M5 create separate admin and submit keys using [the key steps](docs/01-macs.md). The admin public key belongs in the guest operator account. The second public key is for labsubmit. Merge the relevant [aliases](ssh-config.example) and verify the guest host key. Follow [the Debian and server instructions](docs/03-k3s.md) through the login and renewal steps. Stop before joining an agent. Keep the nightly schedule suspended.
+5. From the M5 project directory, copy the three files below to the existing guest workspace. Run the acceptance test as operator. It uses sudo for server checks and runs both Jobs with the restricted submit credentials. Review the scripts before running them.
+
+~~~sh
+scp check-i9.py jobs.py examples/shards.py lab-admin:maclab/
+ssh -t lab-admin 'cd ~/maclab && python3 check-i9.py'
+~~~
+
+The live test expects one enabled, running K3s server with a Ready, schedulable Linux amd64 control plane, no reported pressure, [healthy API endpoints](https://kubernetes.io/docs/reference/using-api/health-checks/), ready DNS and echo deployments and available node metrics. If metrics have just started, wait a minute and retry. It checks that the submit login can create Jobs while requests to read secrets and create pods directly are denied. It [runs a copy of the CronJob](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_job/) once, checks the 256 KiB service response and verifies six indexed CPU shards on the i9 with a total of 17,984 primes. Each invocation creates two short-lived Jobs when successful. Existing TTL rules retire them. The paused schedule stays paused. The manual copy tests the template. It does not prove a timer fired.
+
+6. On the M5 run `ssh lab-api hostname`, `python3 lab.py status` and `python3 lab.py view`. Open the loopback URL, expect `dragon-warrior-1`, then close the tunnel. Use [the scheduling guide](docs/04-workloads.md) to observe one intentionally enabled scheduled run without a connected M5, then suspend it again. Keep schedules off until testing is complete.
+7. After finishing Jobs, reboot Debian. Repeat the check, verify the same address and confirm earlier Job records survive. Repeat after a controlled host restart and record whether local unlock, macOS login and VM startup are needed. Verify access beyond the first credential refresh and take an [off-host backup](docs/03-k3s.md#recovery-and-ongoing-care). A single server has downtime during maintenance. Cross-node VXLAN, placement and sustained throughput still need a second node.
+
+### Fallbacks worth keeping
+
+| Situation | Alternative and limits |
+|---|---|
+| Require startup before interactive macOS login | [UTM headless mode](https://docs.getutm.app/advanced/headless/) still needs UTM open. [VirtualBox 7.2](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/installation.html) supports Intel Sequoia and documents a [launchd service](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/AdvancedTopics.html). Trial a fresh guest and test a cold boot. [FileVault](https://support.apple.com/en-us/102316) can still require an unlock. |
+| Considering other desktop hypervisors | [Parallels compatibility](https://kb.parallels.com/en/114381) includes Sequoia. Versions 20 onward [removed the Mac-start option](https://kb.parallels.com/en/123298). [Fusion is free](https://blogs.vmware.com/cloud-foundation/2024/11/11/vmware-fusion-and-workstation-are-now-free-for-all-users/). Verify the exact installer and host version first. A licensing announcement does not establish legacy download access. |
+| Big Sur i7 has trouble with UTM 4.7.5 | The [VirtualBox 7.1 manual](https://docs.oracle.com/en/virtualization/virtualbox/7.1/user/Introduction.html) lists Intel Big Sur. Oracle's [7.1.18 archive](https://download.virtualbox.org/virtualbox/7.1.18/) has the Intel OSX disk image and checksums. Treat old builds as compatibility trials on a trusted network. Direct SSH stays available. |
+
+For offline development run `node mac-inventory.test.cjs` for synthetic macOS fixtures, `python3 check-i9.py --offline` for the generated CPU command and `python3 -m unittest discover -s tests -v` for the launcher. None of these offline checks boots a VM or contacts Kubernetes.
