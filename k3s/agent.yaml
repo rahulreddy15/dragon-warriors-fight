@@ -1,7 +1,9 @@
-# Each worker needs its own unique name and stable guest address.
+# First i7. Set node-name and node-ip separately on each new worker.
+# Second i7 example: dragon-warrior-4 / 192.168.50.43
+# Optional i9 example: dragon-warrior-2 / 192.168.50.44
 server: "https://192.168.50.41:6443"
 token-file: /etc/rancher/k3s/agent.join
-node-name: ash
+node-name: dragon-warrior-3
 node-ip: "192.168.50.42"
 flannel-iface: enp0s1
 node-label:

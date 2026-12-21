@@ -7,20 +7,20 @@
 | Device | First step on the host | Later on the host | Inside the Debian 13 amd64 VM |
 |---|---|---|---|
 | M5 Pro | Built-in Terminal, SSH and Bonjour | Python 3.13 or 3.14 universal2 for `./lab`. Optional Buildx for custom images | No VM or K3s needed |
-| dragon-warrior-3 (i7) | Remote Login, local name `dragon-warrior-3.local` | Optional Python 3.14 for native jobs. UTM for the VM | `ash`, K3s agent, `lab-w1` |
-| dragon-warrior-4 (i7) | Remote Login, local name `dragon-warrior-4.local` | Same as dragon-warrior-3 | `oak`, K3s agent, `lab-w2` |
-| i9-1 | Confirm exact OS, SSD, cooling and uptime | UTM. Native SSH only if wanted for administration | `elm`, **K3s server**, SQLite, admin and submit logins |
-| i9-2 if available | Verify hardware and link independently | UTM or optional native jobs | `yew`, K3s agent, `lab-w3` |
+| `dragon-warrior-1` (i9) | Check OS, SSD, cooling and uptime | UTM. Native SSH optional | **K3s server**, SQLite, admin and submit logins |
+| `dragon-warrior-2` (optional i9) | Verify hardware and network | UTM or native jobs | K3s agent if available |
+| `dragon-warrior-3` (i7) | Remote Login at `dragon-warrior-3.local` | Python 3.14 for native jobs if needed, UTM for the VM | First K3s agent |
+| `dragon-warrior-4` (i7) | Remote Login at `dragon-warrior-4.local` | Same as `dragon-warrior-3` | Second K3s agent |
 | Windows | Built-in OpenSSH | Python 3.10+ for `lab.cmd`, optional Docker with WSL Ubuntu | No cluster role |
 
 For Big Sur 11.3 or later in the 11.x series use [UTM 4.7.5 build 118](https://github.com/utmapp/UTM/releases/tag/v4.7.5). Use a compatible stable UTM on newer hosts. Inside Debian use OpenSSH server, CA certificates, curl, OpenSSL, Python 3, iptables and the [guest setup commands](docs/03-k3s.md). K3s supplies containerd, Flannel, DNS and kubectl. FFmpeg is optional on media workers. No Docker Desktop on the old hosts is required. During the pilot give the i9 server guest 2 vCPUs, 6 GiB RAM and a 64 GiB virtual SSD. Give each worker 2 vCPUs and 6 GiB first. Adjust after measuring.
 
 ## Start on the M5 Pro
 
-Copy the folder or extract the supplied archive to `~/mac-cluster`. The controller needs SSH, SCP and Python 3.10 or later. A current [Python.org macOS universal2 installer](https://www.python.org/downloads/macos/) works on Apple Silicon. Use a supported 3.13 or newer patch release on a fresh controller. No Python packages, Docker, cluster credentials or admin access are needed for these three local checks.
+Copy the folder or extract the supplied archive to `~/dragon-warriors-fight`. The controller needs SSH, SCP and Python 3.10 or later. A current [Python.org macOS universal2 installer](https://www.python.org/downloads/macos/) works on Apple Silicon. Use a supported 3.13 or newer patch release on a fresh controller. No Python packages, Docker, cluster credentials or admin access are needed for these three local checks.
 
 ```sh
-cd ~/mac-cluster
+cd ~/dragon-warriors-fight
 chmod +x lab
 python3 --version
 ./lab local examples/shards.py --parts 6 --parallel 2
@@ -29,6 +29,12 @@ python3 -m unittest discover -s tests -v
 ```
 
 The first run produces six JSON log files and a run summary under `runs/`. Add the six `primes` values once per index for a total of **17,984**. Rendering prints a Kubernetes Job without accessing the network. The optional YAML consistency test skips if PyYAML is absent. Use `python3 lab.py` wherever `./lab` appears if the executable bit was lost during transfer.
+
+## Node names
+
+Use `dragon-warrior-<number>` for every K3s node, with a unique positive integer. Keep the same number for the physical Mac and its K3s node. Reserve 2 for the second i9 even if it joins later. The next new machine is `dragon-warrior-5`. The M5 Pro and Windows are consoles outside this numbering scheme.
+
+For example, `ssh dragon-warrior-3` connects to macOS. Use `ssh vm-dragon-warrior-3` to reach the Debian guest at its reserved address. The guest uses the `vm-` prefix for its Linux hostname to avoid a duplicate LAN name. Its K3s `node-name` is exactly `dragon-warrior-3`. See [SSH aliases](ssh-config.example) and the [address plan](docs/02-network.md).
 
 ## Pick a first experiment
 
@@ -70,4 +76,4 @@ The worker pool requires at least one joined agent. Omit `--pool worker` only fo
 
 ## Optional isolated Docker test
 
-This is independent of discovering the Macs and deploying K3s. In Ubuntu 22.04.5 under WSL, open the project at `/mnt/c/Users/rahul/Documents/Codex/2026-12-21/new-chat/mac-cluster`. Run `python3 tests/docker_smoke.py --plan` to inspect the intended image. Run `python3 tests/docker_smoke.py` with an available Docker Linux engine to execute the same generated worker command. It pulls the official Python image if missing, runs two temporary, network-isolated containers and checks the combined result. To test video after building the image in the [workloads guide](docs/04-workloads.md), use `python3 tests/docker_smoke.py --video`. No cluster or administrative kubeconfig is used.
+This is independent of discovering the Macs and deploying K3s. In Ubuntu 22.04.5 under WSL, open the project at `/mnt/c/Users/rahul/OneDrive/Desktop/dragon-warriors-fight`. Run `python3 tests/docker_smoke.py --plan` to inspect the intended image. Run `python3 tests/docker_smoke.py` with an available Docker Linux engine to execute the same generated worker command. It pulls the official Python image if missing, runs two temporary, network-isolated containers and checks the combined result. To test video after building the image in the [workloads guide](docs/04-workloads.md), use `python3 tests/docker_smoke.py --video`. No cluster or administrative kubeconfig is used.

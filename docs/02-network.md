@@ -24,9 +24,9 @@ These addresses are examples. Adapt them to your router. Each UTM bridged guest 
 |---|---|---|
 | Router and resolver | 192.168.50.1/24 | Guests obtain gateway and DNS by DHCP |
 | M5 Pro / Windows | .10 / .11 | Consoles, separate SSH keys |
-| Physical Intel macOS hosts | .31 / .32 / .33 / .34 | dragon-warrior-3, dragon-warrior-4, i9-1, optional i9-2 |
-| i9-1 guest `elm` | .41 | `lab-admin` and `lab-api` alias the same guest with different users |
-| Debian agents `ash` / `oak` / `yew` | .42 / .43 / .44 | `lab-w1`, `lab-w2` and optional `lab-w3` |
+| Physical Mac SSH names | .31 / .32 / .33 / .34 | `dragon-warrior-3`, `dragon-warrior-4`, `dragon-warrior-1`, optional `dragon-warrior-2` respectively |
+| K3s server `dragon-warrior-1` | .41 | `vm-dragon-warrior-1` and `lab-admin` use the operator account. `lab-api` uses the submit account |
+| K3s agents | .42 / .43 / .44 | `vm-dragon-warrior-3`, `vm-dragon-warrior-4` and optional `vm-dragon-warrior-2` respectively |
 | Pod range | 10.42.0.0/16 | Internal overlay addresses |
 | Service range | 10.43.0.0/16 | Virtual service IPs, including 10.43.0.10 for DNS |
 
@@ -62,7 +62,7 @@ The included policies restrict pod traffic in `maclab` to CoreDNS and the echo s
 | Check | Expected outcome | If it fails |
 |---|---|---|
 | Guest `ip -br -4 addr` and `ip route` | A unique LAN IP and route via the chosen guest NIC | Check UTM bridge, DHCP pool and guest MAC. Match `flannel-iface` to the real guest NIC |
-| M5 `ssh lab-admin hostname` and `ssh lab-w1 hostname` | Two distinct guest names | Verify key and route, then SSH daemon, isolation and firewall |
+| M5 `ssh vm-dragon-warrior-1 hostname` and `ssh vm-dragon-warrior-3 hostname` | `vm-dragon-warrior-1` and `vm-dragon-warrior-3` | Verify keys, routes, SSH service, isolation and firewall |
 | Guest `getent hosts registry-1.docker.io` and `timedatectl` | Name resolves and clock is synchronized | Repair guest DNS or time before debugging TLS |
 | Worker `nc -vz -w 4 192.168.50.41 6443` after server install | Connection succeeds | Check the server IP, `systemctl status k3s` and allowed sources |
 | Server `sudo k3s kubectl get nodes -o wide` | Distinct Ready nodes with guest IPs | Look for duplicated clones, bad token, stale NIC, swap or wrong version |
@@ -78,7 +78,7 @@ For a 1500-byte IPv4 LAN, try `ping -c 3 -M do -s 1472 192.168.50.41` from the w
 
 ### Cross-node test
 
-Run the service on the first VM before adding a worker. On the server check `sudo k3s kubectl -n maclab get pods -l app=echo -o wide`. Pick a **different** Ready node. If that is `ash`, the agent template already gives it `maclab.pool=worker`. If echo moved onto a worker, label only the server with `sudo k3s kubectl label node elm maclab.pool=testpeer` and use `--pool testpeer`. Use a pool that excludes the echo node.
+Run the service on the first VM before adding a worker. On the server check `sudo k3s kubectl -n maclab get pods -l app=echo -o wide`. Pick a **different** Ready node. If echo runs on `dragon-warrior-1`, use `--pool worker` to test from `dragon-warrior-3` or another worker. If echo moved onto a worker, label the server with `sudo k3s kubectl label node dragon-warrior-1 maclab.pool=testpeer` and use `--pool testpeer`. Choose a pool that excludes the echo node.
 
 ```sh
 ./lab submit examples/network.py --pool worker
@@ -98,6 +98,6 @@ Use the returned name. A same-node run deliberately fails. For a timeout compare
 | No inbound reachability between hosts | Optional Tailscale in Debian guests, with the M5 as a client. Test node-to-node connectivity first, and keep working SSH access until the proof passes |
 | A guest cannot run reliably | Use that Mac as a native SSH worker, leaving the working K3s cluster alone |
 
-With shared networking first verify the **physical Mac** can SSH to its guest. If yes, add `ProxyJump i9-1` to the M5's `Host lab-admin` and `Host lab-api` blocks, replacing their HostName with that guest's actual address. Use the current guest IP and NIC in the single-server configuration. The jump needs Remote Login on the host and TCP forwarding permission. It carries SSH only. Forwarding 6443 over SSH alone will not carry cross-node VXLAN or provide unique peer addresses.
+With shared networking first verify the **physical Mac** can SSH to its guest. If yes, add `ProxyJump dragon-warrior-1` to the M5's `Host vm-dragon-warrior-1 lab-admin` and `Host lab-api` blocks, replacing their HostName with that guest's actual address. Use the current guest IP and NIC in the single-server configuration. The jump needs Remote Login on the host and TCP forwarding permission. It carries SSH only. Forwarding 6443 over SSH alone will not carry cross-node VXLAN or provide unique peer addresses.
 
 [Tailscale's Debian 13 packages](https://pkgs.tailscale.com/stable/#debian-trixie) are an optional third-party route. Use an account only if acceptable. Install inside the current Linux guests to avoid an old native Big Sur VPN dependency. Establish a private ACL for just the nodes and consoles. Use `tailscale ip -4`, `tailscale ping` and `tailscale status` and compare direct versus relayed paths. The default tailnet may be broader than desired. A simple use is single-VM access over SSH by tailnet address. Multinode [K3s Tailscale integration](https://docs.k3s.io/networking/distributed-multicloud) is documented as experimental and needs route approval, authentication and separate MTU testing. Treat it as a fresh pilot with its own configuration. Keep the working configuration intact until it passes. Do not blindly layer multiple encrypted overlays or expose any WAN ports.

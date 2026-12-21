@@ -58,15 +58,15 @@ Save a trusted, self-contained script in the project and substitute its path for
 
 ### Example tuning sequence
 
-From elm as administrator, inspect `sudo k3s kubectl describe node ash`, `sudo k3s kubectl top nodes`, `sudo k3s kubectl -n maclab describe quota starter` and `sudo k3s kubectl -n maclab get events --sort-by=.metadata.creationTimestamp`. If a Job exists but has zero pods, inspect `describe job` for failed creation or quota errors. If a pod is Pending use `describe pod` for insufficient CPU, wrong labels, unbound storage or image errors.
+From dragon-warrior-1 as administrator, inspect `sudo k3s kubectl describe node dragon-warrior-3`, `sudo k3s kubectl top nodes`, `sudo k3s kubectl -n maclab describe quota starter` and `sudo k3s kubectl -n maclab get events --sort-by=.metadata.creationTimestamp`. If a Job exists but has zero pods, inspect `describe job` for failed creation or quota errors. If a pod is Pending use `describe pod` for insufficient CPU, wrong labels, unbound storage or image errors.
 
-Start with one CPU-bound item on a worker. Measure repeated runs at 1, 2 and 3 concurrent items for at least several minutes. Label a proven node with `sudo k3s kubectl label node ash maclab.pool=fast --overwrite` and submit with `--pool fast`. This replaces its worker label value. Use a second independent label for additional traits such as AVX2 or media capability if needed. Verify CPU features **inside** the VM before depending on them. In threaded programs bound library threads, for example `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1` before importing those libraries.
+Start with one CPU-bound item on a worker. Measure repeated runs at 1, 2 and 3 concurrent items for at least several minutes. Label a proven node with `sudo k3s kubectl label node dragon-warrior-3 maclab.pool=fast --overwrite` and submit with `--pool fast`. This replaces its worker label value. Use a second independent label for additional traits such as AVX2 or media capability if needed. Verify CPU features **inside** the VM before depending on them. In threaded programs bound library threads, for example `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1` before importing those libraries.
 
 ## Scheduled tasks and services
 
 The example Deployment runs one internal HTTP endpoint. Readiness gates traffic. Liveness restarts an unresponsive process. It returns its node name at `/` and 256 KiB at `/data`. Test from either controller with `./lab view`. Keep this diagnostic service private. The tunnel is available only while the command runs.
 
-The example CronJob is **paused**. It runs a DNS and payload check at 02:15 India time when enabled. The ten-minute starting deadline bounds late starts and `Forbid` prevents overlapping scheduled runs of that CronJob. A missed run can be skipped. Design the task to handle duplicate execution. On elm test it manually before enabling it.
+The example CronJob is **paused**. It runs a DNS and payload check at 02:15 India time when enabled. The ten-minute starting deadline bounds late starts and `Forbid` prevents overlapping scheduled runs of that CronJob. A missed run can be skipped. Design the task to handle duplicate execution. On dragon-warrior-1 test it manually before enabling it.
 
 ```sh
 name="trial-$(date +%s)"
@@ -75,7 +75,7 @@ sudo k3s kubectl -n maclab wait --for=condition=complete "job/$name" --timeout=1
 sudo k3s kubectl -n maclab logs "job/$name"
 ```
 
-To enable the schedule on elm, run the first line below. The second line pauses subsequent schedules when you want to stop. Changing the template and reapplying it also restores its declared state.
+To enable the schedule on dragon-warrior-1, run the first line below. The second line pauses subsequent schedules when you want to stop. Changing the template and reapplying it also restores its declared state.
 
 ```sh
 sudo k3s kubectl -n maclab patch cronjob nightly-check --type=merge -p '{"spec":{"suspend":false}}'

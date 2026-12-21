@@ -15,12 +15,12 @@ command -v python3
 
 Record one row per physical Mac. The names below are placeholders. The exact model matters more than its year.
 
-| Alias | Model identifier | macOS | Physical / logical CPU | HV | Free disk | Link | Role |
+| Mac and K3s node | Model identifier | macOS | Physical / logical CPU | HV | Free disk | Link | Role |
 |---|---|---|---|---|---|---|---|
-| dragon-warrior-3 | | | | | | Wi-Fi | ash, worker |
-| dragon-warrior-4 | | | | | | Wi-Fi | oak, worker |
-| i9-1 | | | | | | Wi-Fi | elm, server |
-| i9-2 | | | | | | Wi-Fi | yew, optional worker |
+| dragon-warrior-1 | | | | | | Wi-Fi | i9 server |
+| dragon-warrior-2 | | | | | | Wi-Fi | Optional i9 worker |
+| dragon-warrior-3 | | | | | | Wi-Fi | First i7 worker |
+| dragon-warrior-4 | | | | | | Wi-Fi | Second i7 worker |
 
 - For an Intel machine, expect `x86_64` and `kern.hv_support: 1`. Zero or an unavailable check means investigate the actual model before attempting virtualization. If hardware acceleration is unavailable, keep the SSH route. CPU emulation is a poor compute worker.
 - Apple offered Core i9 MacBook Pros in 2018. A reported i9 warrants identifying the machine, particularly before assuming older firmware or attempting external boot. Check Apple's [T2 list](https://support.apple.com/en-us/103265). A T2 Mac can still use the VM path.
@@ -68,7 +68,7 @@ The launcher queues one item per alias and gives the next item to whichever host
 | Four or more physical cores | 3 or 4 | 8 GiB | 64 GiB | Start with two CPU jobs and measure |
 
 4. First test **Bridged** with the Wi-Fi interface. If it fails, use Shared Network to test one VM or try a wired bridge. See [networking](02-network.md) before installation. A new guest needs a unique NIC address, hostname, SSH host keys and machine identity. Install guests independently until cloning is deliberately handled.
-5. Install only into the VM's virtual disk. Use `elm` for the i9 server, `ash` and `oak` for the i7s and `yew` for the optional i9 worker. Create `operator`, leave root password blank if using Debian's sudo setup, select SSH server and standard system utilities and deselect desktop environments. Eject the installer ISO. Reboot and verify `uname -m` is `x86_64`.
+5. Install only into the VM's virtual disk. Set the Debian hostname to `vm-dragon-warrior-N` using the number from the inventory above. For example, the first i9 guest is `vm-dragon-warrior-1` and registers with K3s as `dragon-warrior-1`. Create `operator`, leave the root password blank if using Debian's sudo setup, select SSH server and standard system utilities and deselect desktop environments. Eject the ISO, reboot and confirm `uname -m` reports `x86_64`.
 6. Generate the separate M5 key with `ssh-keygen -t ed25519 -f ~/.ssh/maclab_admin_ed25519 -C m5-admin`. Add its public key to each guest's `operator` account. Check fingerprints in each guest console. Use `ssh-add ~/.ssh/maclab_admin_ed25519` and test `ssh lab-admin hostname`. Continue with [installation](03-k3s.md).
 
 A guest runs on the host's power and login lifecycle. Test `/Applications/UTM.app/Contents/MacOS/utmctl list` and `utmctl start` using the full binary path and the correct VM identifier in the logged-in session. Test a full reboot before relying on scheduled work. Keep FileVault enabled. For the i9 server, plan for local unlock and VM startup after a host reboot.

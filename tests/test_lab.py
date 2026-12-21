@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -130,6 +131,23 @@ class LabTests(unittest.TestCase):
             self.assertNotIn(src.name, remote.call_args_list[1].args[1])
             self.assertIn("rmdir maclab-", remote.call_args_list[-1].args[1])
 
+    @unittest.skipUnless(shutil.which("ssh"), "SSH configuration checks require OpenSSH")
+    def test_node_ssh_aliases(self):
+        def resolve(host):
+            # -G prints the effective config without connecting to a machine.
+            config = subprocess.check_output(
+                ["ssh", "-T", "-G", "-F", str(ROOT / "ssh-config.example"), host], text=True)
+            fields = dict(line.split(" ", 1) for line in config.splitlines() if " " in line)
+            return fields["hostname"], fields["user"]
+
+        for number, address in [(1, 41), (2, 44), (3, 42), (4, 43)]:
+            name = f"dragon-warrior-{number}"
+            with self.subTest(node=name):
+                self.assertEqual(resolve(name), (name + ".local", "batch"))
+                self.assertEqual(resolve("vm-" + name), (f"192.168.50.{address}", "operator"))
+        self.assertEqual(resolve("lab-api"), ("192.168.50.41", "labsubmit"))
+        self.assertEqual(resolve("lab-admin"), resolve("vm-dragon-warrior-1"))
+
     @unittest.skipUnless(yaml, "Optional manifest checks need PyYAML")
     def test_template_consistency(self):
         def docs(name):
@@ -137,6 +155,8 @@ class LabTests(unittest.TestCase):
         server, agent = docs("server.yaml")[0], docs("agent.yaml")[0]
         self.assertEqual(agent["server"], f'https://{server["node-ip"]}:6443')
         self.assertNotEqual(agent["node-ip"], server["node-ip"])
+        self.assertEqual(server["node-name"], "dragon-warrior-1")
+        self.assertEqual(agent["node-name"], "dragon-warrior-3")
         self.assertEqual(server["write-kubeconfig-mode"], "0600")
         base = docs("base.yaml")
         role = next(x for x in base if x["kind"] == "Role")

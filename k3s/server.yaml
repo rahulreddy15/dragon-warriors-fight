@@ -1,5 +1,5 @@
 # Adapt the LAN address and interface. For a NEW single-server cluster only.
-node-name: elm
+node-name: dragon-warrior-1
 node-ip: "192.168.50.41"
 tls-san:
   - "192.168.50.41"

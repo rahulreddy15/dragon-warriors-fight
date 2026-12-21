@@ -1,36 +1,39 @@
 # Merge selected blocks into ~/.ssh/config on the M5 Pro.
 # For Windows use %USERPROFILE%\.ssh\config and a separate key pair.
-# If Bonjour fails replace .local names with reserved LAN IPs.
-# Place specific blocks before any broad Host * defaults.
+# Keep specific blocks before broad Host * defaults.
+# Bare node names reach the physical Macs. Replace .local with DHCP
+# reservations if Bonjour is unavailable.
+Host dragon-warrior-1
+    HostName dragon-warrior-1.local
+Host dragon-warrior-2
+    HostName dragon-warrior-2.local
 Host dragon-warrior-3
     HostName dragon-warrior-3.local
 Host dragon-warrior-4
     HostName dragon-warrior-4.local
-Host i9-1
-    HostName i9-1.local
-Host i9-2
-    HostName i9-2.local
-Host dragon-warrior-3 dragon-warrior-4 i9-1 i9-2
+Host dragon-warrior-1 dragon-warrior-2 dragon-warrior-3 dragon-warrior-4
     User batch
     IdentityFile ~/.ssh/maclab_ed25519
     IdentitiesOnly yes
 
-# Example guest addresses. Replace with actual unique VM addresses.
+# The launcher submits through a separate account on the first i9 guest.
 Host lab-api
     HostName 192.168.50.41
     User labsubmit
     IdentityFile ~/.ssh/maclab_ed25519
     IdentitiesOnly yes
 
-Host lab-admin
+# Debian guests have distinct LAN names. Keep the reserved addresses
+# in sync with node-ip in each K3s configuration. lab-* aliases are retained.
+Host vm-dragon-warrior-1 lab-admin
     HostName 192.168.50.41
-Host lab-w1
-    HostName 192.168.50.42
-Host lab-w2
-    HostName 192.168.50.43
-Host lab-w3
+Host vm-dragon-warrior-2 lab-w3
     HostName 192.168.50.44
-Host lab-admin lab-w1 lab-w2 lab-w3
+Host vm-dragon-warrior-3 lab-w1
+    HostName 192.168.50.42
+Host vm-dragon-warrior-4 lab-w2
+    HostName 192.168.50.43
+Host vm-dragon-warrior-* lab-admin lab-w1 lab-w2 lab-w3
     User operator
     IdentityFile ~/.ssh/maclab_admin_ed25519
     IdentitiesOnly yes
