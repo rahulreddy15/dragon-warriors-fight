@@ -1,4 +1,4 @@
-"""Run from the controller. Only the two configured i7 SSH aliases are targeted."""
+"""Run the i7 pair by default or the second i9 in a separate, explicit run."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from hashlib import sha256
@@ -15,10 +15,12 @@ import threading
 from time import perf_counter
 import urllib.request
 import zipfile
+import dragon2
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "private" / "i7-cache"
 HOSTS = ("dragon-warrior-3", "dragon-warrior-4")
+DRAGON2_OPTIONS = []
 TAG = "20261215"
 PROJECT = "astral-sh/python-build-standalone"
 API = "https://api.github.com/repos/" + PROJECT + "/releases"
@@ -41,7 +43,8 @@ def checked(args, data=b"", timeout=90):
 
 
 def ssh(host, command, data=b"", timeout=90):
-    return checked([*SSH, host, command], data=data, timeout=timeout)
+    options = DRAGON2_OPTIONS if host == dragon2.NODE else []
+    return checked([*SSH, *options, host, command], data=data, timeout=timeout)
 
 
 def get_bytes(url, limit):
@@ -206,7 +209,7 @@ def log(host, msg):
 
 
 def preflight(host):
-    if host not in HOSTS:
+    if host not in (*HOSTS, dragon2.NODE):
         raise ValueError("Unknown SSH alias")
     script = """set -eu
 cd "$HOME"
@@ -214,14 +217,30 @@ test "$(uname -s)" = Darwin
 test "$(uname -m)" = x86_64
 /usr/sbin/sysctl -n machdep.cpu.brand_string
 /usr/bin/sw_vers -productVersion
+for field in hw.model hw.physicalcpu hw.logicalcpu hw.memsize kern.hv_support; do /usr/sbin/sysctl -n "$field"; done
+/bin/df -kP "$HOME" | /usr/bin/awk 'END {print $4}'
+if [ -x /usr/bin/avconvert ]; then echo yes; else echo no; fi
 /usr/bin/pmset -g batt | head -1
 """
     lines = ssh(host, "/bin/sh -s", script.encode(), 22).stdout.decode().strip().splitlines()
-    if len(lines) < 3 or "i7-" not in lines[0]:
-        raise RuntimeError("Expected an Intel Core i7 Mac. Check the SSH alias.")
-    if "AC Power" not in lines[-1]:
-        raise RuntimeError("Plug the Mac into AC power, leave the lid open, and retry.")
-    return {"processor": lines[0], "macos": lines[1]}
+    cpu = "i9-9880H" if host == dragon2.NODE else "i7-"
+    if len(lines) < 3 or cpu not in lines[0]:
+        raise RuntimeError(f"Expected {cpu} on {host}. Check the SSH destination.")
+    source = next((name for name in ("AC Power", "Battery Power", "UPS Power") if name in lines[-1]), "Unknown")
+    row = {"processor": lines[0], "macos": lines[1], "power": source}
+    if len(lines) == 10:
+        row.update(model=lines[2], physical_cores=int(lines[3]), logical_cpus=int(lines[4]),
+                   ram_gib=int(lines[5]) // 2**30, hypervisor=lines[6] == "1",
+                   free_gib=int(lines[7]) // 2**20, avconvert=lines[8] == "yes")
+    if host == dragon2.NODE:
+        if row.get("model") != "MacBookPro15,1":
+            raise RuntimeError("Expected Dragon 2's MacBookPro15,1 before proceeding")
+        primes = ssh(host, "/usr/bin/awk 'BEGIN {for(n=2;n<200000;n++){for(d=2;d*d<=n;d++){if(n%d==0)break}if(d*d>n)c++}print c}'")
+        row["awk_primes"] = int(primes.stdout.strip())
+        if row["awk_primes"] != 17984:
+            raise RuntimeError("Unexpected prime count")
+        log(host, "Built-in awk passed: 17,984 primes")
+    return row
 
 
 def trial(host, row, archive, media, out):
@@ -263,7 +282,7 @@ def report(out, data):
         cpu, video = r.get("cpu", {}), r.get("video", {})
         passed = "Passed" if not r["errors"] and cpu and video else "Check log"
         link = f'<a href="{host}-720p.mov">720p clip</a>' if video else ""
-        fields = [host, passed, r.get("python", "-"), cpu.get("serial_tasks_s", "-"),
+        fields = [host, passed, r.get("power", "-"), r.get("python", "-"), cpu.get("serial_tasks_s", "-"),
                   cpu.get("parallel_tasks_s", "-"), cpu.get("speedup", "-"),
                   video.get("encode_fps", "-"), video.get("upload_s", "-"),
                   video.get("encode_s", "-"), video.get("download_s", "-")]
@@ -272,32 +291,34 @@ def report(out, data):
     errors = "".join(f"<p><b>{host} / {escape(step)}</b> &nbsp; {escape(error)}</p>"
                      for host, row in data.items() for step, error in row["errors"].items())
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Dragon Warriors | i7 benchmark</title>
+<title>Dragon Warriors | Intel benchmark</title>
 <style>body{{font:16px/1.5 system-ui;margin:5%;color:#193235;background:#f7faf9}}
 h1{{letter-spacing:-1px}}table{{border-collapse:collapse;background:white;width:100%}}
 td,th{{padding:12px;text-align:left;border-bottom:1px solid #d6e0dc}}
 th{{background:#134d48;color:white}}a{{color:#075e57}}section{{color:#952c13}}p{{max-width:85ch}}
 small{{color:#42635f}}</style><small>DRAGON WARRIORS &nbsp; / &nbsp; {out.name}</small>
 <h1>Intel Mac benchmark</h1>
-<table><thead><tr><th>Host</th><th>Result</th><th>Python</th><th>1 process<br>tasks/s</th>
+<table><thead><tr><th>Host</th><th>Result</th><th>Power</th><th>Python</th><th>1 process<br>tasks/s</th>
 <th>4 processes<br>tasks/s</th><th>Speedup</th><th>Encode<br>fps</th>
 <th>Upload<br>s</th><th>Encode<br>s</th><th>Download<br>s</th><th>Output</th></tr></thead>
 <tbody>{rows}</tbody></table><section>{errors}</section>
 <p>CPU throughput uses the median of three timed samples after warming up.
 Each task verifies 17,984 primes below 200,000. Higher throughput is faster.</p>
-<p>Video uses the same 8 seconds of generated 1080p video at 30 fps on both Macs.
+<p>Video uses 8 seconds of generated 1080p video at 30 fps on each selected Mac.
 Only the Mac conversion is timed as encoding. The controller decodes the 720p result
 to verify dimensions and frame count. Transfer times include opening SSH sessions.</p>
 <a href="results.json">Detailed measurements</a></html>"""
     (out / "report.html").write_text(html, encoding="utf-8")
 
 
-def main():
-    out = ROOT / "runs" / (datetime.now().strftime("i7-%Y%m%d-%H%M%S-") + secrets.token_hex(2))
+def main(dragon_2=False, interactive=False):
+    hosts = (dragon2.NODE,) if dragon_2 else HOSTS
+    label = "dragon-warrior-2" if dragon_2 else "i7"
+    out = ROOT / "runs" / (datetime.now().strftime(label + "-%Y%m%d-%H%M%S-") + secrets.token_hex(2))
     out.mkdir(parents=True)
-    data = {h: {"errors": {}} for h in HOSTS}
-    print("Dragon Warriors   /   i7 benchmark\nResults:", out)
-    print("No passwords will be requested. Keep both Macs awake and on AC.")
+    data = {h: {"errors": {}} for h in hosts}
+    print("Dragon Warriors   /  ", label, "benchmark\nResults:", out)
+    print("Keep the selected Macs awake. Both battery and AC power are supported.")
     report(out, data)
     binaries = []
 
@@ -311,7 +332,14 @@ def main():
 
     try:
         with ThreadPoolExecutor(max_workers=4) as pool:
-            probes = {host: pool.submit(preflight, host) for host in HOSTS}
+            if dragon_2:
+                try:
+                    DRAGON2_OPTIONS[:] = dragon2.connect(interactive)
+                except Exception as exc:
+                    data[dragon2.NODE]["errors"]["ssh_setup"] = str(exc)
+                    log(dragon2.NODE, str(exc))
+                    hosts = ()
+            probes = {host: pool.submit(preflight, host) for host in hosts}
             active = []
             for host, probe in probes.items():
                 try:
@@ -344,4 +372,12 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dragon-2", action="store_true", help="Target only dragon-warrior-2")
+    parser.add_argument("--setup-ssh", action="store_true", help="Offer interactive first contact for Dragon 2")
+    parser.add_argument("--open", action="store_true", help="Open the HTML report on Windows")
+    args = parser.parse_args()
+    if args.setup_ssh and not args.dragon_2:
+        parser.error("--setup-ssh requires --dragon-2")
+    raise SystemExit(main(args.dragon_2, args.setup_ssh))

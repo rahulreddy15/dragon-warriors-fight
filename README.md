@@ -40,10 +40,10 @@ For example, `ssh dragon-warrior-3` connects to macOS. Use `ssh vm-dragon-warrio
 
 | Track | First success | What can go wrong | Independent next move |
 |---|---|---|---|
-| A · Native SSH | A script runs on one Mac, then on two at once | Remote Login, keys, sleep, missing Python | Use the VM console to try B without enabling SSH on macOS |
-| B · K3s on macOS | A single Debian VM runs the service and six shards | Hypervisor, bridge, DHCP, thermal throttling | Keep A for this machine. Test shared networking inside one VM |
-| C · Native Linux | A spare external SSD boots Linux and sees Ethernet | Firmware, boot policy, drivers | Return to macOS. Join only proven Linux nodes |
-| D · Mixed | K3s processes CPU jobs while macOS handles a video preview | CPU, storage and network contention | Limit each host to one heavy workload at first |
+| A Â· Native SSH | A script runs on one Mac, then on two at once | Remote Login, keys, sleep, missing Python | Use the VM console to try B without enabling SSH on macOS |
+| B Â· K3s on macOS | A single Debian VM runs the service and six shards | Hypervisor, bridge, DHCP, thermal throttling | Keep A for this machine. Test shared networking inside one VM |
+| C Â· Native Linux | A spare external SSD boots Linux and sees Ethernet | Firmware, boot policy, drivers | Return to macOS. Join only proven Linux nodes |
+| D Â· Mixed | K3s processes CPU jobs while macOS handles a video preview | CPU, storage and network contention | Limit each host to one heavy workload at first |
 
 1. [Identify the Macs and enable direct work](docs/01-macs.md). Inspect the exact macOS build and hypervisor support before choosing software.
 2. [Choose a network and diagnose failures](docs/02-network.md). Test the current Wi-Fi before considering Ethernet or a VPN.
@@ -142,10 +142,21 @@ For offline development run `node mac-inventory.test.cjs` for synthetic macOS fi
 
 On the Windows controller, double-click **Start-i7.cmd** in the checked-out folder. Keep it beside `i7_bench.py` and `i7_cpu.py`. It begins immediately, uses only the existing SSH aliases `dragon-warrior-3` and `dragon-warrior-4`, and opens a local HTML report. It never requests a password. No Kubernetes, Docker or administrator rights are needed. On a Mac controller with Python 3.10+ and FFmpeg, the same runner is available as `python3 i7_bench.py`.
 
-- **Before starting**, keep both i7s on power, awake and ventilated. Check battery condition before sustained use. The runner checks macOS, Intel i7 and AC power. It uses [caffeinate](https://manp.gs/mac/8/caffeinate) for the CPU and video commands. These temporary assertions do not change sleep settings.
+- **Before starting**, keep both i7s awake and ventilated. Check battery condition before sustained use. The runner checks macOS and the processor. It records the power source and accepts both battery and AC power. It uses [caffeinate](https://manp.gs/mac/8/caffeinate) for the CPU and video commands. These temporary assertions do not change sleep settings.
 - **Python** comes from the [Astral standalone release](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215). The controller requests [release metadata](https://docs.github.com/en/rest/releases/releases) and [asset digests](https://docs.github.com/en/rest/releases/assets). It selects only a standard [Intel Mac install-only archive](https://gregoryszorc.com/docs/python-build-standalone/main/running.html) for CPython 3.14. SHA-256 is checked before transfer and again on the Mac. The program tests the runtime before placing it at `~/.local/share/dragon-warriors/cpython-3.14-20261215` and reuses it on subsequent runs. No shell startup files or system Python are changed. The lab SSH runner will find this interpreter. A normal Terminal session may still have a different default Python.
 - **CPU** runs the same verified prime-counting workload with one and four processes. It warms up both modes, alternates their order and reports median throughput across three samples. The four workers use a [process pool](https://docs.python.org/3/library/concurrent.futures.html). The test measures this workload under current power and thermal conditions.
 - **Video** uses the pinned [imageio-ffmpeg Windows wheel](https://pypi.org/project/imageio-ffmpeg/0.6.0/) to generate an eight-second 1080p30 [test pattern](https://ffmpeg.org/ffmpeg-filters.html). The controller verifies the wheel before using its bundled executable. Both hosts receive the same clip. Each Mac uses [avconvert](https://keith.github.io/xcode-man-pages/avconvert.1.html) to generate a 720p MOV. The [Mac timer](https://manp.gs/mac/1/time) excludes network transfers and local validation. The controller decodes every output frame and checks dimensions and count. These measurements do not identify the encoder hardware or predict results for all real footage.
 - **Files** stay on the controller under `runs/i7-<timestamp>-<id>/`. Open `report.html` for the comparison, `results.json` for raw timings, or the MOV files for playback. The Git-ignored `private/i7-cache/` holds downloaded archives. The runner removes its temporary session directory on each Mac after testing. No results are automatically sent to GitHub.
 
 An unreachable Mac does not prevent the other from running. A Python failure leaves the video path available. If a download fails, check the controller's access to GitHub, the GitHub release asset service, PyPI and files.pythonhosted.org. For host-key errors, verify the Mac fingerprint before correcting the alias. Avoid bypassing SSH host-key checks. For offline developer tests use `python -m unittest test_i7_bench` and `python -m unittest discover -s tests`.
+
+## Run the tests on Dragon 2
+
+Double-click **Start-dragon-2.cmd** on Windows or run `& .\Start-dragon-2.cmd` from the repository in PowerShell. This selects only the second i9, leaving the control-plane Mac and both i7s alone.
+
+- If the SSH alias is missing, enter the Mac's private IPv4 address. An existing address in `private/dragon-warrior-2.json` takes priority. The initial account defaults to `dragon-warrior-2`. You can enter a different short name during first contact.
+- When key setup is offered, compare the Ed25519 fingerprint with the Mac's own fingerprint using [the first-contact instructions](docs/00-first-contact.md). Accept only a match. OpenSSH may request the Mac password interactively. The launcher checks for the inventoried MacBookPro15,1 and i9-9880H, appends the controller's public key if absent and verifies noninteractive login. The private key stays on the controller. This does not edit your SSH config.
+- After the hardware check, the Mac counts primes below 200,000 with built-in awk. Expect 17,984. The same Python runtime, one- and four-process workloads, transfer measurements and 720p video validation used on the i7s follow. Four processes keep the test comparable across machines. They do not measure all eight physical i9 cores.
+- Results go to `runs/dragon-warrior-2-<timestamp>-<id>/`. The HTML report opens automatically on Windows. Check `results.json` for the Mac's model, RAM, cores, free disk, virtualization capability, power source and timings. If the login or download fails, the report includes the problem. An SSH failure stops the run before software downloads.
+
+For an already configured SSH alias, the noninteractive runner is `python3 i7_bench.py --dragon-2`. Use `--setup-ssh` only for interactive first contact. The original **Start-i7.cmd** still selects only dragons 3 and 4.
