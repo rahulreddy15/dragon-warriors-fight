@@ -15,7 +15,7 @@
 
 ```sh
 ./lab local examples/shards.py --parts 6 --parallel 2
-./lab ssh examples/shards.py --parts 6 --hosts i7-1 i7-2
+./lab ssh examples/shards.py --parts 6 --hosts dragon-warrior-3 dragon-warrior-4
 ./lab submit examples/shards.py --parts 6 --parallel 2 --cpu 500 --memory 512 --pool worker
 ./lab status
 ./lab logs py-0123456789ab
@@ -87,11 +87,11 @@ For an always-on application replace the test handler with your own image, adjus
 
 ## Video without a registry
 
-Start with one short, non-sensitive SDR clip. Check the native tool and its supported presets on each Mac using `ssh i7-1 /usr/bin/avconvert --help`. Try one host before adding another.
+Start with one short, non-sensitive SDR clip. Check the native tool and its supported presets on each Mac using `ssh dragon-warrior-3 /usr/bin/avconvert --help`. Try one host before adding another.
 
 ```sh
-./lab video ~/Movies/test.mov --hosts i7-1
-./lab video ~/Movies/a.mov ~/Movies/b.mov --hosts i7-1 i7-2
+./lab video ~/Movies/test.mov --hosts dragon-warrior-3
+./lab video ~/Movies/a.mov ~/Movies/b.mov --hosts dragon-warrior-3 dragon-warrior-4
 ```
 
 The launcher copies each selected input into a unique private working directory under that account, converts it with `Preset1280x720`, and downloads a numbered MP4 to `runs/`. The corresponding .log records the original basename and encoder messages. Files are scheduled independently. One file goes to one machine. Originals are untouched. After normal retrieval the remote staging files are removed. If retrieval fails after conversion, the launcher prints the remote path for recovery. Check for orphaned staging directories after interruptions. Keep enough room for both source and preview on each worker.

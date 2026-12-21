@@ -43,7 +43,7 @@ command -v ffmpeg || true
 
 def alias(value):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}", value):
-        raise argparse.ArgumentTypeError("Use a simple SSH config alias, e.g. i7-1")
+        raise argparse.ArgumentTypeError("Use a simple SSH config alias, e.g. dragon-warrior-3")
     return value
 
 

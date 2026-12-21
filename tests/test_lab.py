@@ -72,7 +72,7 @@ class LabTests(unittest.TestCase):
     def test_ssh_shards(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lab, "ROOT", Path(tmp)), \
                 mock.patch.object(lab, "remote") as remote:
-            self.assertEqual(self.invoke("ssh", EXAMPLE, "--parts", 4, "--hosts", "i7-1", "i7-2"), 0)
+            self.assertEqual(self.invoke("ssh", EXAMPLE, "--parts", 4, "--hosts", "dragon-warrior-3", "dragon-warrior-4"), 0)
             self.assertEqual(remote.call_count, 4)
             self.assertEqual({shlex.split(call.args[1])[2] for call in remote.call_args_list},
                              {f"JOB_COMPLETION_INDEX={i}" for i in range(4)})
@@ -81,7 +81,7 @@ class LabTests(unittest.TestCase):
     def test_failed_worker_retires(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lab, "ROOT", Path(tmp)), \
                 mock.patch.object(lab, "remote", side_effect=OSError("offline")) as remote:
-            self.assertEqual(self.invoke("ssh", EXAMPLE, "--parts", 3, "--hosts", "i7-1"), 1)
+            self.assertEqual(self.invoke("ssh", EXAMPLE, "--parts", 3, "--hosts", "dragon-warrior-3"), 1)
             self.assertEqual(remote.call_count, 1)
             data = json.loads(next(Path(tmp).glob("runs/*/run.json")).read_text())
             self.assertEqual([d["status"] for d in data], ["failed", "unassigned", "unassigned"])
@@ -117,13 +117,13 @@ class LabTests(unittest.TestCase):
 
     def test_video_stages_and_cleans(self):
         def fake_scp(cmd, **opts):
-            if cmd[-2].startswith("i7-1:"):
+            if cmd[-2].startswith("dragon-warrior-3:"):
                 (opts["cwd"] / cmd[-1]).write_bytes(b"test preview")
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(lab, "ROOT", Path(tmp)), \
                 mock.patch.object(lab, "remote") as remote, mock.patch.object(lab.sp, "run", side_effect=fake_scp):
             src = Path(tmp) / "test $ big clip.MOV"
             src.write_bytes(b"test input")
-            self.assertEqual(self.invoke("video", src, "--hosts", "i7-1"), 0)
+            self.assertEqual(self.invoke("video", src, "--hosts", "dragon-warrior-3"), 0)
             self.assertEqual(src.read_bytes(), b"test input")
             self.assertEqual(next(Path(tmp).glob("runs/*/*.mp4")).read_bytes(), b"test preview")
             self.assertIn("avconvert", remote.call_args_list[1].args[1])

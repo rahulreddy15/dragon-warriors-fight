@@ -17,8 +17,8 @@ Record one row per physical Mac. The names below are placeholders. The exact mod
 
 | Alias | Model identifier | macOS | Physical / logical CPU | HV | Free disk | Link | Role |
 |---|---|---|---|---|---|---|---|
-| i7-1 | | | | | | Wi-Fi | ash, worker |
-| i7-2 | | | | | | Wi-Fi | oak, worker |
+| dragon-warrior-3 | | | | | | Wi-Fi | ash, worker |
+| dragon-warrior-4 | | | | | | Wi-Fi | oak, worker |
 | i9-1 | | | | | | Wi-Fi | elm, server |
 | i9-2 | | | | | | Wi-Fi | yew, optional worker |
 
@@ -45,12 +45,12 @@ cat ~/.ssh/maclab_ed25519.pub
 ```
 
 3. While signed in locally as the worker account, append that one **public** key line to `~/.ssh/authorized_keys`. Use `mkdir -p ~/.ssh && chmod 700 ~/.ssh` first, then `chmod 600 ~/.ssh/authorized_keys`. Keep existing keys intact. Never copy a private key to a worker.
-4. Inspect the host key locally on the target with `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` as an administrator. Merge the chosen blocks from [ssh-config.example](../ssh-config.example) into `~/.ssh/config` on the M5. Set `chmod 600 ~/.ssh/config`. Run `ssh i7-1 hostname` interactively and compare the fingerprint before accepting. Repeat for each alias and each controller. The launcher requires known host keys and non-interactive login.
-5. Run `./lab probe i7-1`. The probe needs no Python on the old Mac. For Python work install the [official 3.14 universal2 installer](https://www.python.org/downloads/macos/) for Intel and Apple Silicon, checking the release's minimum OS. Confirm `ssh i7-1 /usr/local/bin/python3 -V`. If installed elsewhere, pass `--python /absolute/path/to/python3`.
+4. Inspect the host key locally on the target with `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` as an administrator. Merge the chosen blocks from [ssh-config.example](../ssh-config.example) into `~/.ssh/config` on the M5. Set `chmod 600 ~/.ssh/config`. Run `ssh dragon-warrior-3 hostname` interactively and compare the fingerprint before accepting. Repeat for each alias and each controller. The launcher requires known host keys and non-interactive login.
+5. Run `./lab probe dragon-warrior-3`. The probe needs no Python on the old Mac. For Python work install the [official 3.14 universal2 installer](https://www.python.org/downloads/macos/) for Intel and Apple Silicon, checking the release's minimum OS. Confirm `ssh dragon-warrior-3 /usr/local/bin/python3 -V`. If installed elsewhere, pass `--python /absolute/path/to/python3`.
 
 ```sh
-./lab ssh examples/shards.py --parts 2 --hosts i7-1
-./lab ssh examples/shards.py --parts 12 --hosts i7-1 i7-2
+./lab ssh examples/shards.py --parts 2 --hosts dragon-warrior-3
+./lab ssh examples/shards.py --parts 12 --hosts dragon-warrior-3 dragon-warrior-4
 ```
 
 The launcher queues one item per alias and gives the next item to whichever host finishes first. It retires a failing alias for this run and records failed or unassigned indexes in `runs/<run>/run.json`. It does not replay a possibly completed item. A controller disconnect can interrupt this lane. Keep the M5 awake for SSH or video runs. This is the fastest route for Mac-only frameworks such as VideoToolbox.

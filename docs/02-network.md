@@ -24,7 +24,7 @@ These addresses are examples. Adapt them to your router. Each UTM bridged guest 
 |---|---|---|
 | Router and resolver | 192.168.50.1/24 | Guests obtain gateway and DNS by DHCP |
 | M5 Pro / Windows | .10 / .11 | Consoles, separate SSH keys |
-| Physical Intel macOS hosts | .31 / .32 / .33 / .34 | i7-1, i7-2, i9-1, optional i9-2 |
+| Physical Intel macOS hosts | .31 / .32 / .33 / .34 | dragon-warrior-3, dragon-warrior-4, i9-1, optional i9-2 |
 | i9-1 guest `elm` | .41 | `lab-admin` and `lab-api` alias the same guest with different users |
 | Debian agents `ash` / `oak` / `yew` | .42 / .43 / .44 | `lab-w1`, `lab-w2` and optional `lab-w3` |
 | Pod range | 10.42.0.0/16 | Internal overlay addresses |

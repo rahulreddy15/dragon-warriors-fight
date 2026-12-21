@@ -7,8 +7,8 @@
 | Device | First step on the host | Later on the host | Inside the Debian 13 amd64 VM |
 |---|---|---|---|
 | M5 Pro | Built-in Terminal, SSH and Bonjour | Python 3.13 or 3.14 universal2 for `./lab`. Optional Buildx for custom images | No VM or K3s needed |
-| i7-1 | Remote Login, local name `i7-1.local` | Optional Python 3.14 for native jobs. UTM for the VM | `ash`, K3s agent, `lab-w1` |
-| i7-2 | Remote Login, local name `i7-2.local` | Same as i7-1 | `oak`, K3s agent, `lab-w2` |
+| dragon-warrior-3 (i7) | Remote Login, local name `dragon-warrior-3.local` | Optional Python 3.14 for native jobs. UTM for the VM | `ash`, K3s agent, `lab-w1` |
+| dragon-warrior-4 (i7) | Remote Login, local name `dragon-warrior-4.local` | Same as dragon-warrior-3 | `oak`, K3s agent, `lab-w2` |
 | i9-1 | Confirm exact OS, SSD, cooling and uptime | UTM. Native SSH only if wanted for administration | `elm`, **K3s server**, SQLite, admin and submit logins |
 | i9-2 if available | Verify hardware and link independently | UTM or optional native jobs | `yew`, K3s agent, `lab-w3` |
 | Windows | Built-in OpenSSH | Python 3.10+ for `lab.cmd`, optional Docker with WSL Ubuntu | No cluster role |
@@ -50,8 +50,8 @@ The first run produces six JSON log files and a run summary under `runs/`. Add t
 Run commands on the M5 Pro from this folder. Substitute only the SSH aliases you have actually set up.
 
 ```sh
-./lab probe i7-1 i7-2
-./lab ssh examples/shards.py --parts 6 --hosts i7-1 i7-2
+./lab probe dragon-warrior-3 dragon-warrior-4
+./lab ssh examples/shards.py --parts 6 --hosts dragon-warrior-3 dragon-warrior-4
 ./lab submit examples/shards.py --parts 12 --parallel 3 --cpu 500 --memory 512 --pool worker
 ./lab status
 ./lab logs py-0123456789ab

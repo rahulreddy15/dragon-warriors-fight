@@ -2,15 +2,15 @@
 # For Windows use %USERPROFILE%\.ssh\config and a separate key pair.
 # If Bonjour fails replace .local names with reserved LAN IPs.
 # Place specific blocks before any broad Host * defaults.
-Host i7-1
-    HostName i7-1.local
-Host i7-2
-    HostName i7-2.local
+Host dragon-warrior-3
+    HostName dragon-warrior-3.local
+Host dragon-warrior-4
+    HostName dragon-warrior-4.local
 Host i9-1
     HostName i9-1.local
 Host i9-2
     HostName i9-2.local
-Host i7-1 i7-2 i9-1 i9-2
+Host dragon-warrior-3 dragon-warrior-4 i9-1 i9-2
     User batch
     IdentityFile ~/.ssh/maclab_ed25519
     IdentitiesOnly yes
