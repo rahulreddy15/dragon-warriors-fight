@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "node": "dragon-warrior-1",
+  "collected_utc": "2026-12-22T08:18:50.220Z",
+  "os": {
+    "macos": "26.7.4",
+    "build": "25G429",
+    "darwin": "25.6.0",
+    "architecture": "x86_64",
+    "rosetta_process": null
+  },
+  "hardware": {
+    "model": "MacBookPro16,1",
+    "family": "MacBook Pro",
+    "t2": true,
+    "cpu": {
+      "model": "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz",
+      "physical_cores": 8,
+      "logical_cpus": 16,
+      "reported_hz": 2300000000,
+      "l2_bytes": 262144,
+      "l3_bytes": 16777216,
+      "features": [
+        "VMX",
+        "AVX1.0",
+        "AVX2",
+        "AES",
+        "FMA",
+        "SSE4.2"
+      ]
+    },
+    "hypervisor_supported": true,
+    "ram_bytes": 17179869184,
+    "ram_gib": 16,
+    "memory_modules": [
+      {
+        "size": "8 GB",
+        "type": "DDR4",
+        "speed": "2667 MHz"
+      },
+      {
+        "size": "8 GB",
+        "type": "DDR4",
+        "speed": "2667 MHz"
+      }
+    ],
+    "gpus": [
+      {
+        "model": "Intel UHD Graphics 630",
+        "vram": "1536 MB",
+        "metal": null
+      },
+      {
+        "model": "AMD Radeon Pro 5500M",
+        "vram": "4 GB",
+        "metal": null
+      }
+    ]
+  },
+  "storage": {
+    "home_total_gib": 931,
+    "home_free_gib": 734,
+    "boot_ssd": "Yes",
+    "boot_filesystem": "APFS",
+    "boot_protocol": "PCI-Express"
+  },
+  "power": {
+    "source": "AC Power",
+    "battery_percent": 45,
+    "battery_cycles": 574,
+    "battery_condition": "Good",
+    "ac_sleep_minutes": 1,
+    "ac_display_sleep_minutes": 10,
+    "ac_auto_restart": null
+  },
+  "network": {
+    "default_ipv4_device": "en0",
+    "ports": [
+      {
+        "device": "bridge0",
+        "type": "thunderbolt",
+        "default_ipv4": false,
+        "status": "inactive",
+        "mtu": 1500,
+        "ipv4_configured": false,
+        "ipv4_link_local": false,
+        "link": null
+      },
+      {
+        "device": "en0",
+        "type": "wifi",
+        "default_ipv4": true,
+        "status": "active",
+        "mtu": 1500,
+        "ipv4_configured": true,
+        "ipv4_link_local": false,
+        "link": null
+      },
+      {
+        "device": "en1",
+        "type": "thunderbolt",
+        "default_ipv4": false,
+        "status": "inactive",
+        "mtu": 1500,
+        "ipv4_configured": false,
+        "ipv4_link_local": false,
+        "link": null
+      },
+      {
+        "device": "en2",
+        "type": "thunderbolt",
+        "default_ipv4": false,
+        "status": "inactive",
+        "mtu": 1500,
+        "ipv4_configured": false,
+        "ipv4_link_local": false,
+        "link": null
+      },
+      {
+        "device": "en3",
+        "type": "thunderbolt",
+        "default_ipv4": false,
+        "status": "inactive",
+        "mtu": 1500,
+        "ipv4_configured": false,
+        "ipv4_link_local": false,
+        "link": null
+      },
+      {
+        "device": "en4",
+        "type": "thunderbolt",
+        "default_ipv4": false,
+        "status": "inactive",
+        "mtu": 1500,
+        "ipv4_configured": false,
+        "ipv4_link_local": false,
+        "link": null
+      }
+    ],
+    "route_overlaps_10_42_16": false,
+    "route_overlaps_10_43_16": false
+  },
+  "software": {
+    "utm": null,
+    "virtualbox": null,
+    "fusion": null,
+    "parallels": null,
+    "developer_directory_configured": true,
+    "third_party_python3": true,
+    "avconvert": true,
+    "ffmpeg": false,
+    "ssh_client": true,
+    "docker_cli": true,
+    "kubectl": true
+  },
+  "review": [
+    "check_ac_sleep"
+  ]
+}
