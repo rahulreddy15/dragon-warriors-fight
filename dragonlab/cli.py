@@ -17,7 +17,8 @@ from dragonlab.jobs import IMAGE, NAMESPACE, make_job, script_text
 ROOT = Path(__file__).resolve().parents[1]
 SSH = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=8",
        "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
-KUBE = ["/usr/local/bin/k3s", "kubectl", "--kubeconfig=/etc/maclab/submit.kubeconfig", "-n", NAMESPACE]
+KUBE = ["env", "K3S_CONFIG_FILE=/dev/null", "/usr/local/bin/k3s", "kubectl",
+        "--kubeconfig=/etc/maclab/submit.kubeconfig", "-n", NAMESPACE]
 PROBE = r"""
 set -e
 uname -ms

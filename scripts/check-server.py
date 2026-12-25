@@ -18,7 +18,8 @@ else:
 
 NODE = "dragon-warrior-1"
 ADMIN = ["sudo", "/usr/local/bin/k3s", "kubectl", "--kubeconfig=/etc/rancher/k3s/k3s.yaml"]
-SUBMIT = ["sudo", "-u", "labsubmit", "/usr/local/bin/k3s", "kubectl",
+SUBMIT = ["sudo", "-u", "labsubmit", "env", "K3S_CONFIG_FILE=/dev/null",
+          "/usr/local/bin/k3s", "kubectl",
           "--kubeconfig=/etc/maclab/submit.kubeconfig", "-n", "maclab"]
 
 
