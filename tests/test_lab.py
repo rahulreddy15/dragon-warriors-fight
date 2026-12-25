@@ -205,6 +205,12 @@ class LabTests(unittest.TestCase):
         for fname in arena_kustom["configMapGenerator"][0]["files"]:
             self.assertTrue((ROOT / "examples" / "arena" / fname).is_file(), fname)
         compile((ROOT / "examples" / "arena" / "server.py").read_text(encoding="utf8"), "arena/server.py", "exec")
+        cnpg_kustom = yaml.safe_load((ROOT / "examples" / "cnpg" / "kustomization.yaml").read_text(encoding="utf8"))
+        for fname in cnpg_kustom["resources"]:
+            self.assertTrue((ROOT / "examples" / "cnpg" / fname).is_file(), fname)
+        cnpg_cluster = yaml.safe_load((ROOT / "examples" / "cnpg" / "cluster.yaml").read_text(encoding="utf8"))
+        self.assertEqual(cnpg_cluster["kind"], "Cluster")
+        self.assertEqual(cnpg_cluster["spec"]["instances"], 3)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
 │   ├── check-server.py          # Single-server K3s acceptance check (runs in Debian VM or --offline)
 │   ├── make-guest-kubeconfig.sh # Generates a shareable, namespace-limited Wi-Fi guest kubeconfig
 │   └── test.sh                  # Runs all offline checks
-├── examples/                    # Sample workloads (shards.py, network.py, encode.py, arena/)
+├── examples/                    # Sample workloads (shards.py, network.py, encode.py, arena/, cnpg/)
 ├── inventory/                   # Sanitized hardware inventories for all 4 Macs
 ├── docs/                        # Step-by-step guides (00 through 05)
 └── tests/                       # Unit & manifest consistency tests
