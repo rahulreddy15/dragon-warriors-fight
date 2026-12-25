@@ -4,12 +4,12 @@ Updated 25 December 2026 · [README](README.md) · [K3s install guide](docs/03-k
 
 ## Where we are
 
-- **3-node K3s cluster (`v1.37.4+k3s1`) is live** over bridged Wi-Fi on Debian 13 (Trixie) amd64 UTM guests:
-  - `dragon-warrior-1` (control-plane, 4 vCPU, 8 GiB RAM, 64 GiB SSD) — `Ready`
-  - `dragon-warrior-3` (`maclab.pool=worker`, 4 vCPU, 8 GiB RAM, 64 GiB SSD) — `Ready`
-  - `dragon-warrior-4` (`maclab.pool=worker`, 2 vCPU, 6 GiB RAM, 64 GiB SSD) — `Ready`
-- All three active Macs have AC sleep disabled (`sleep 0`), verified Python 3.14.11, and passwordless SSH from the M5 Pro.
-- Verified end-to-end: live [`scripts/check-server.py`](scripts/check-server.py), restricted `lab-api` submission + systemd token renewal, `kubectl top nodes` metrics across all 3 nodes, cross-node VXLAN (`examples/network.py`: `dragon-warrior-3 -> dragon-warrior-1: DNS and 256 KiB OK`), and a 12-shard `--pool worker` Indexed Job distributed across both i7 workers (`17,984` primes).
+- **3-node K3s cluster (`v1.37.4+k3s1`, 24 vCPUs / 34 GiB RAM)** is live over bridged Wi-Fi on Debian 13 (Trixie) amd64 UTM guests:
+  - `dragon-warrior-1` (control-plane, 12 vCPU, 10 GiB RAM, 64 GiB SSD) — `Ready`
+  - `dragon-warrior-3` (`maclab.pool=worker`, 6 vCPU, 12 GiB RAM, 64 GiB SSD) — `Ready`
+  - `dragon-warrior-4` (`maclab.pool=worker`, 6 vCPU, 12 GiB RAM, 64 GiB SSD) — `Ready`
+- All three active Macs are tuned as dedicated cluster hosts (AC `sleep 0`, `disksleep 0`, `powernap 0`, `standby 0`, `autopoweroff 0`, `womp 1`, UTM App Nap disabled), with verified Python 3.14.11 and passwordless SSH from the M5 Pro.
+- Verified end-to-end: live [`scripts/check-server.py`](scripts/check-server.py), restricted `lab-api` submission + systemd token renewal, `kubectl top nodes` metrics across all 3 nodes, cross-node VXLAN (`examples/network.py`), live 3-node [`examples/arena/`](examples/arena/) web app (`NodePort 30080`), shareable Wi-Fi guest kubeconfig (`./scripts/make-guest-kubeconfig.sh`), and a 24-shard / 12-parallel Indexed Job split evenly (`8/8/8`) across all 3 Macs (`17,984` primes).
 - **Remaining:** router DHCP reservations for the 3 VM MAC addresses, reboot/recovery rehearsal + encrypted off-host SQLite backup, and optionally bringing `dragon-warrior-2` online.
 
 ## Completed
@@ -39,7 +39,7 @@ Updated 25 December 2026 · [README](README.md) · [K3s install guide](docs/03-k
 
 ## Phase 3: Real workloads & operations
 
-- [ ] **O1** Tune pod CPU/memory requests and `maclab` ResourceQuota from observed `kubectl top` usage (now that nodes have 10 total vCPUs and 22 GiB RAM).
+- [x] **O1** Scaled VMs to dedicated-host allocations (24 vCPUs / 34 GiB RAM across DW1/DW3/DW4), disabled UTM App Nap & AC powernap/standby, and raised `maclab` ResourceQuota to 20 CPU / 24 GiB requests (60 pods).
 - [ ] **O2** Test worker loss / recovery and document routine health checks, cordon/drain, and upgrades.
-- [ ] **O3** Deploy one useful recurring CronJob and one useful private service (and test `./lab view` tunnel).
+- [x] **O3** Deployed live 3-node private web service ([`examples/arena/`](examples/arena/), `NodePort 30080`) with health probes and 1 pod per Mac. *(Recurring CronJob still optional.)*
 - [ ] **O4** Compare native `avconvert` vs Debian/container `ffmpeg` (`examples/encode.py`) on real clips before committing to a media workflow.
