@@ -7,11 +7,13 @@
 | One small script or Mac-specific API | Direct SSH | One task per alias with a shared pending queue on the M5 |
 | A directory of videos | Native `avconvert` or Debian `ffmpeg` over SSH | One file per host. Check transfer cost first |
 | CPU sweeps, tests, media analysis on independent files | Indexed Job | One logical index per partition. Limit parallel pods and choose a pool |
-| Nightly maintenance | CronJob | K3s creates discrete Jobs on a clock, even if both controllers sleep |
+| Nightly maintenance | CronJob | K3s creates discrete Jobs on a clock, even if every controller sleeps |
 | Small HTTP service | Deployment and ClusterIP | Replace failed pods. Add replicas only for a stateless service that needs them |
 | Single large process needing 24 GiB | A machine with enough RAM | It cannot borrow RAM from another Mac. Split the algorithm or keep it on the larger machine |
 
 ## First useful batch
+
+Run these from the repository root on a macOS or Linux controller.
 
 ```sh
 ./lab local examples/shards.py --parts 6 --parallel 2
@@ -22,7 +24,7 @@
 ./lab collect py-0123456789ab
 ```
 
-Use the worker selector only after the first i7 guest has joined. Use the actual Job ID returned by `submit`. The two controllers are interchangeable for querying a submitted job. Run `collect` after completion on the machine where you want the result. The script emits one JSON object per shard with a numeric `index`. The collector looks up successful pods owned by this exact Job, checks for missing or duplicate indexes and writes a single ordered `runs/<job>-<suffix>/results.json`. It uses one SSH call per result, appropriate for small batches. Logs may disappear on eviction, rotation or automatic cleanup. A regular status check cannot replace durable artifact storage.
+Use the worker selector only after the first i7 guest has joined. Use the actual Job ID returned by `submit`. Any configured controller can query a submitted job. Run `collect` after completion on the machine where you want the result. The script emits one JSON object per shard with a numeric `index`. The collector looks up successful pods owned by this exact Job, checks for missing or duplicate indexes and writes a single ordered `runs/<job>-<suffix>/results.json`. It uses one SSH call per result, appropriate for small batches. Logs may disappear on eviction, rotation or automatic cleanup. A regular status check cannot replace durable artifact storage.
 
 For the sample, sum the results from the printed path using this command with your actual filename.
 
@@ -64,7 +66,7 @@ Start with one CPU-bound item on a worker. Measure repeated runs at 1, 2 and 3 c
 
 ## Scheduled tasks and services
 
-The example Deployment runs one internal HTTP endpoint. Readiness gates traffic. Liveness restarts an unresponsive process. It returns its node name at `/` and 256 KiB at `/data`. Test from either controller with `./lab view`. Keep this diagnostic service private. The tunnel is available only while the command runs.
+The example Deployment runs one internal HTTP endpoint. Readiness gates traffic. Liveness restarts an unresponsive process. It returns its node name at `/` and 256 KiB at `/data`. Test from any configured controller with `./lab view`. Keep this diagnostic service private. The tunnel is available only while the command runs.
 
 The example CronJob is **paused**. It runs a DNS and payload check at 02:15 India time when enabled. The ten-minute starting deadline bounds late starts and `Forbid` prevents overlapping scheduled runs of that CronJob. A missed run can be skipped. Design the task to handle duplicate execution. On dragon-warrior-1 test it manually before enabling it.
 

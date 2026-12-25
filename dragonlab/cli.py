@@ -12,9 +12,9 @@ import sys
 import time
 from uuid import uuid4
 
-from jobs import IMAGE, NAMESPACE, make_job, script_text
+from dragonlab.jobs import IMAGE, NAMESPACE, make_job, script_text
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SSH = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=8",
        "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"]
 KUBE = ["/usr/local/bin/k3s", "kubectl", "--kubeconfig=/etc/maclab/submit.kubeconfig", "-n", NAMESPACE]
@@ -228,7 +228,7 @@ def collect(name):
 
 
 def parser():
-    p = argparse.ArgumentParser(description="Submit trusted jobs from macOS, Windows or Linux.")
+    p = argparse.ArgumentParser(description="Submit trusted jobs from macOS or Linux.")
     commands = p.add_subparsers(dest="action", required=True)
     sub = {n: commands.add_parser(n, help=h) for n, h in {
         "probe": "inspect named hosts over SSH",

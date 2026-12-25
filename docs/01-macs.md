@@ -13,11 +13,11 @@ command -v avconvert
 command -v python3
 ```
 
-The [21 December native tests](../TASKS.md#verified-native-results) confirmed the following host details. Free space reflects the test run. The last column describes the planned K3s role. Dragon 1 still needs its own inventory.
+All four [host inventories](../inventory/) are confirmed. The [21 December native tests](../TASKS.md) covered Dragons 2–4, and their free space reflects the test run. Dragon 1's free space reflects its inventory collection. The last column describes the planned K3s role.
 
 | Mac and K3s node | Model identifier | macOS | Physical / logical CPU | HV | Free disk | Link | Role |
 |---|---|---|---|---|---|---|---|
-| dragon-warrior-1 | Pending | Sequoia reported | Pending | Pending | Pending | Wi-Fi planned | i9 server |
+| dragon-warrior-1 | MacBookPro16,1 | 26.7.4 | 8 / 16 | Yes | 734 GiB | Wi-Fi | i9 server |
 | dragon-warrior-2 | MacBookPro15,1 | 15.8.4 | 8 / 16 | Yes | 408 GiB | Wi-Fi | Optional i9 worker |
 | dragon-warrior-3 | MacBookPro11,3 | 11.7.11 | 4 / 8 | Yes | 435 GiB | Wi-Fi | First i7 worker |
 | dragon-warrior-4 | MacBookPro11,3 | 11.7.11 | 4 / 8 | Yes | 205 GiB | Wi-Fi | Second i7 worker |
@@ -45,8 +45,8 @@ cat ~/.ssh/maclab_ed25519.pub
 ```
 
 3. While signed in locally as the worker account, append that one **public** key line to `~/.ssh/authorized_keys`. Use `mkdir -p ~/.ssh && chmod 700 ~/.ssh` first, then `chmod 600 ~/.ssh/authorized_keys`. Keep existing keys intact. Never copy a private key to a worker.
-4. Inspect the host key locally on the target with `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` as an administrator. Merge the chosen blocks from [ssh-config.example](../ssh-config.example) into `~/.ssh/config` on the M5. Set `chmod 600 ~/.ssh/config`. Run `ssh dragon-warrior-3 hostname` interactively and compare the fingerprint before accepting. Repeat for each alias and each controller. The launcher requires known host keys and non-interactive login.
-5. Run `./lab probe dragon-warrior-3`. The probe needs no Python on the old Mac. Dragons 2–4 already have Python 3.14.11 in the benchmark accounts. Use the same accounts on the M5 so the launcher can find the per-user interpreter. For a new account, use the [benchmark installer](../README.md#run-the-i7-benchmark-without-a-terminal) on a supported target or a compatible [universal2 installer](https://www.python.org/downloads/macos/). For a custom location, pass `--python /absolute/path/to/python3` to `./lab ssh`.
+4. Inspect the host key locally on the target with `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` as an administrator. Merge the chosen blocks from [config/ssh-config.example](../config/ssh-config.example) into `~/.ssh/config` on the M5. Set `chmod 600 ~/.ssh/config`. Run `ssh dragon-warrior-3 hostname` interactively and compare the fingerprint before accepting. Repeat for each alias and each controller. The launcher requires known host keys and non-interactive login.
+5. Run `./lab probe dragon-warrior-3`. The probe needs no Python on the old Mac. Dragons 2–4 already have Python 3.14.11 under `~/.local/share/dragon-warriors/cpython-3.14-20261215` in the benchmark accounts. Set the SSH alias `User` to the same account so the launcher can find the per-user interpreter. For a new account, install a compatible [universal2 installer](https://www.python.org/downloads/macos/) or pass `--python /path/to/python3` (an absolute path on the target Mac) to `./lab ssh`.
 
 ```sh
 ./lab ssh examples/shards.py --parts 2 --hosts dragon-warrior-3

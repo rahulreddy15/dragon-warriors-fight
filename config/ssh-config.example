@@ -1,8 +1,7 @@
-# Merge selected blocks into ~/.ssh/config on the M5 Pro.
-# For Windows use %USERPROFILE%\.ssh\config and a separate key pair.
+# Merge selected blocks into ~/.ssh/config on your macOS/Linux controller.
 # Keep specific blocks before broad Host * defaults.
 # Bare node names reach the physical Macs. Replace .local with DHCP
-# reservations if Bonjour is unavailable.
+# reservations if Bonjour is unavailable. Adjust User to match each Mac's account.
 Host dragon-warrior-1
     HostName dragon-warrior-1.local
 Host dragon-warrior-2

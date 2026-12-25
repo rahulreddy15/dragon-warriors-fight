@@ -10,7 +10,7 @@ Use the [two-i7 checklist](00-first-contact.md) to test native SSH first. Keep t
 
 ### Ethernet upgrade if it helps
 
-Use the existing router's spare LAN sockets first. If there are too few, connect **one LAN port** on the router to one port on an unmanaged gigabit switch. Connect Ethernet on each Intel Mac to its own switch port. No second router, DHCP server or WAN port is required. The router continues providing DHCP and routing. The switch forwards local Ethernet traffic. Keep the M5 and Windows on Wi-Fi. A five-port switch fits four Intel Macs and one router link exactly. Eight ports leave room for a NAS or a wired controller. Verify the physical ports and macOS-compatible Ethernet adapters before buying anything.
+Use the existing router's spare LAN sockets first. If there are too few, connect **one LAN port** on the router to one port on an unmanaged gigabit switch. Connect Ethernet on each Intel Mac to its own switch port. No second router, DHCP server or WAN port is required. The router continues providing DHCP and routing. The switch forwards local Ethernet traffic. Keep the M5 (and optional secondary controller) on Wi-Fi. A five-port switch fits four Intel Macs and one router link exactly. Eight ports leave room for a NAS or a wired controller. Verify the physical ports and macOS-compatible Ethernet adapters before buying anything.
 
 If only one cable is practical, wire the i9 server first. When the traffic is dominated by video, prioritize the source storage and its busiest worker next. Wi-Fi on the controller can still limit uploads. On each wired Mac change the UTM bridge to Ethernet explicitly, inspect the new guest lease and preserve or update the DHCP reservation and config before starting K3s. Keep untrusted clients on a separate network. Do not run two cables from the same switch back to the router.
 
@@ -23,7 +23,7 @@ These addresses are examples. Adapt them to your router. Each UTM bridged guest 
 | Purpose | Example | Used by |
 |---|---|---|
 | Router and resolver | 192.168.50.1/24 | Guests obtain gateway and DNS by DHCP |
-| M5 Pro / Windows | .10 / .11 | Consoles, separate SSH keys |
+| M5 Pro (and optional secondary controller) | .10 / .11 | Consoles, separate SSH keys |
 | Physical Mac SSH names | .31 / .32 / .33 / .34 | `dragon-warrior-3`, `dragon-warrior-4`, `dragon-warrior-1`, optional `dragon-warrior-2` respectively |
 | K3s server `dragon-warrior-1` | .41 | `vm-dragon-warrior-1` and `lab-admin` use the operator account. `lab-api` uses the submit account |
 | K3s agents | .42 / .43 / .44 | `vm-dragon-warrior-3`, `vm-dragon-warrior-4` and optional `vm-dragon-warrior-2` respectively |
@@ -34,7 +34,7 @@ Check the actual subnet, VPN routes, Docker networks and work VPN ranges before 
 
 ## Follow one request
 
-1. The M5 client sends a Job as JSON through SSH to the server. The server calls its own API on loopback over TLS with a restricted credential. The client can disconnect after the API accepts the Job. The same applies to Windows.
+1. The M5 client sends a Job as JSON through SSH to the server. The server calls its own API on loopback over TLS with a restricted credential. The client can disconnect after the API accepts the Job. The same applies to any secondary controller.
 2. The Job controller creates pods. The scheduler picks eligible nodes, considering requested CPU, memory, storage, labels and spread. The selected node's kubelet tells containerd to pull an image. Its host network needs DNS and HTTPS access to the registry even if the pod has no general internet egress.
 3. From a pod, `echo.maclab.svc.cluster.local` resolves via CoreDNS to a virtual ClusterIP. Service routing picks a ready endpoint. With a remote endpoint, Flannel wraps the packet inside UDP between the two guest IPs. A node can be Ready while that UDP path is broken.
 4. The echo response goes back over the pod network. The M5 only sees a loopback URL when `./lab view` runs. The SSH tunnel carries traffic to the server's local `kubectl port-forward`. This diagnostic path can work even when cross-node service traffic is broken, so verify both.

@@ -7,10 +7,16 @@ import sys
 import time
 from uuid import uuid4
 
-from jobs import make_job, script_text
+BASE = Path(__file__).resolve().parent
+ROOT = BASE.parent
+if (ROOT / "dragonlab" / "jobs.py").is_file():
+    sys.path.insert(0, str(ROOT))
+    from dragonlab.jobs import make_job, script_text
+else:
+    sys.path.insert(0, str(BASE))
+    from jobs import make_job, script_text
 
 NODE = "dragon-warrior-1"
-BASE = Path(__file__).resolve().parent
 ADMIN = ["sudo", "/usr/local/bin/k3s", "kubectl", "--kubeconfig=/etc/rancher/k3s/k3s.yaml"]
 SUBMIT = ["sudo", "-u", "labsubmit", "/usr/local/bin/k3s", "kubectl",
           "--kubeconfig=/etc/maclab/submit.kubeconfig", "-n", "maclab"]
@@ -84,9 +90,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Run the CPU workload locally without SSH or Kubernetes")
     args = parser.parse_args()
-    path = BASE / "examples/shards.py"
-    if not path.exists():
-        path = BASE / "shards.py"  # The three files can be copied into one directory.
+    for candidate in (ROOT / "examples" / "shards.py", BASE / "examples" / "shards.py", BASE / "shards.py"):
+        if candidate.exists():
+            path = candidate
+            break
+    else:
+        raise FileNotFoundError("Could not locate shards.py")
     job = make_job(script_text(path), 6, 2, cpu=250, memory=128)
     if args.offline:
         import os
@@ -114,7 +123,7 @@ def main():
     submit("auth", "can-i", "create", "pods", deny=True)
     require(json.loads(submit("get", "cronjob", "nightly-check", "-o", "json"))["spec"]["suspend"] is True,
             "Expected nightly-check to be paused")
-    probe = "check-i9-" + uuid4().hex[:10]
+    probe = "check-server-" + uuid4().hex[:10]
     print("Submitting one copy of the paused schedule", probe, flush=True)
     submit("create", "job", probe, "--from=cronjob/nightly-check")
     completed(probe)

@@ -1,6 +1,6 @@
 # 5 · Compatibility and primary sources
 
-Checked 21 December 2026. Recheck the OS floor and release notes when installing. See the [host inventories](../inventory/) and [verified native measurements](../TASKS.md#verified-native-results) for Dragons 2–4. Dragon 1's inventory, wired networking and guest throughput remain open. The [JSONL source index](../references.jsonl) includes a summary and five key points per entry.
+Checked 21 December 2026. Recheck the OS floor and release notes when installing. All four [host inventories](../inventory/) are collected, including Dragon 1 on macOS 26.7.4. See the [task list](../TASKS.md) for verified native measurements on Dragons 2–4. Wired networking and guest throughput remain open.
 
 ## Software choices
 
@@ -8,9 +8,9 @@ Checked 21 December 2026. Recheck the OS floor and release notes when installing
 |---|---|---|
 | M5 Pro | Terminal, ssh, scp, Python 3 | [Apple Terminal](https://support.apple.com/guide/terminal/connect-to-servers-trml1018/mac) and [Python macOS installers](https://www.python.org/downloads/macos/). The client needs Python 3.10+. Use a current patched native build |
 | Optional local Kubernetes client | `kubectl` for darwin/arm64 | [macOS install and version matching](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/). Keep within one minor version of the API. The included launcher uses SSH and the server's bundled client instead |
-| Windows console | OpenSSH and Python | [Windows kubectl compatibility](https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/). Existing local kubectl 1.30.2 is unnecessary for this workflow |
 | macOS Big Sur | Remote Login, optional Python, native media utility | [Apple Remote Login](https://support.apple.com/guide/mac-help/allow-a-remote-computer-to-access-your-mac-mchlp1066/mac), [Python 3.14 universal2](https://docs.python.org/3.14/using/mac.html) and [avconvert manual](https://keith.github.io/xcode-man-pages/avconvert.1.html). Confirm presets locally. Third-party Python wheels can have newer OS floors |
 | macOS 11.3–11.x on Intel | UTM 4.7.5 build 118 | [UTM install compatibility](https://docs.getutm.app/installation/macos/), [v4 minimum OS](https://github.com/utmapp/UTM/discussions/4753), [release and build warning](https://github.com/utmapp/UTM/releases/tag/v4.7.5), [architecture](https://docs.getutm.app/settings-qemu/system/), [networking](https://docs.getutm.app/settings-qemu/devices/network/network/) and [scripting](https://docs.getutm.app/scripting/scripting/) |
+| macOS 15 / 26 on Intel | UTM 5.0.9+ stable build | [UTM 5.0.9 release](https://github.com/utmapp/UTM/releases/tag/v5.0.9-2) and [install compatibility](https://docs.getutm.app/installation/macos/) |
 | Intel guest | Debian 13 amd64 netinst | [Stable installation media](https://www.debian.org/releases/stable/debian-installer/), [release lifecycle](https://www.debian.org/releases/), [FFmpeg packages](https://packages.debian.org/search?arch=amd64&keywords=ffmpeg&suite=trixie). Debian lists full support to August 2028 and LTS to June 2030, with LTS coverage limits |
 | Debian guest | K3s stable x86_64 | [Requirements and ports](https://docs.k3s.io/installation/requirements), [architecture](https://docs.k3s.io/architecture), [bundled tools](https://docs.k3s.io/cli). Baselines before workloads are two cores and 2 GB for a server, one core and 512 MB for an agent |
 | Batch pod | Python 3.13 slim trixie | [Official image tags and platform list](https://hub.docker.com/_/python/tags?name=3.13-slim). Tags move. Pin a tested image digest for repeatable production use |

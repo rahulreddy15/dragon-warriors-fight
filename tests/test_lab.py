@@ -13,15 +13,16 @@ import tempfile
 import unittest
 from unittest import mock
 
-import jobs
-import lab
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from dragonlab import cli as lab, jobs
 
 try:
     import yaml
 except ImportError:
     yaml = None
 
-ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "shards.py"
 
 
@@ -131,12 +132,29 @@ class LabTests(unittest.TestCase):
             self.assertNotIn(src.name, remote.call_args_list[1].args[1])
             self.assertIn("rmdir maclab-", remote.call_args_list[-1].args[1])
 
+    def test_check_server_offline(self):
+        def check(script, cwd):
+            out = subprocess.check_output([sys.executable, "-I", "-B", str(script), "--offline"],
+                                          cwd=cwd, text=True, timeout=120)
+            self.assertIn("PASS offline only", out)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.subTest(layout="repository"):
+                check(ROOT / "scripts" / "check-server.py", tmp)
+            # Nest the copy so nothing outside it can look like a repository root.
+            flat = Path(tmp) / "flat"
+            flat.mkdir()
+            for source in ("scripts/check-server.py", "dragonlab/jobs.py", "examples/shards.py"):
+                shutil.copy(ROOT / source, flat)
+            with self.subTest(layout="flat"):
+                check(flat / "check-server.py", flat)
+
     @unittest.skipUnless(shutil.which("ssh"), "SSH configuration checks require OpenSSH")
     def test_node_ssh_aliases(self):
         def resolve(host):
             # -G prints the effective config without connecting to a machine.
             config = subprocess.check_output(
-                ["ssh", "-T", "-G", "-F", str(ROOT / "ssh-config.example"), host], text=True)
+                ["ssh", "-T", "-G", "-F", str(ROOT / "config" / "ssh-config.example"), host], text=True)
             fields = dict(line.split(" ", 1) for line in config.splitlines() if " " in line)
             return fields["hostname"], fields["user"]
 
@@ -152,17 +170,23 @@ class LabTests(unittest.TestCase):
     def test_template_consistency(self):
         def docs(name):
             return list(yaml.safe_load_all((ROOT / "k3s" / name).read_text(encoding="utf8")))
-        server, agent = docs("server.yaml")[0], docs("agent.yaml")[0]
+        resources = docs("manifests/kustomization.yaml")[0]["resources"]
+        self.assertEqual(set(resources), {"base.yaml", "service.yaml", "cron.yaml"})
+        for name in resources:
+            self.assertTrue((ROOT / "k3s" / "manifests" / name).is_file(), name)
+        unit = (ROOT / "k3s" / "auth" / "maclab-renew.service").read_text(encoding="utf8")
+        self.assertIn("/usr/local/lib/maclab/renew.py", unit)
+        server, agent = docs("config/server.yaml")[0], docs("config/agent.yaml")[0]
         self.assertEqual(agent["server"], f'https://{server["node-ip"]}:6443')
         self.assertNotEqual(agent["node-ip"], server["node-ip"])
         self.assertEqual(server["node-name"], "dragon-warrior-1")
         self.assertEqual(agent["node-name"], "dragon-warrior-3")
         self.assertEqual(server["write-kubeconfig-mode"], "0600")
-        base = docs("base.yaml")
+        base = docs("manifests/base.yaml")
         role = next(x for x in base if x["kind"] == "Role")
         self.assertFalse(any("secrets" in x["resources"] for x in role["rules"]))
-        service, endpoint = docs("service.yaml")
-        cron = docs("cron.yaml")[0]["spec"]
+        service, endpoint = docs("manifests/service.yaml")
+        cron = docs("manifests/cron.yaml")[0]["spec"]
         self.assertTrue(cron["suspend"])
         self.assertEqual(endpoint["spec"]["selector"], service["spec"]["selector"]["matchLabels"])
         for resource in [service, cron["jobTemplate"]]:
