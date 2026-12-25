@@ -32,11 +32,12 @@ The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
 ├── k3s/
 │   ├── config/                  # K3s daemon config templates (server.yaml, agent.yaml)
 │   ├── manifests/               # Kustomize manifests (namespaces, RBAC, quota, policies, echo, cron)
-│   └── auth/                    # Short-lived submit kubeconfig renewal (renew.py + systemd timer)
+│   └── auth/                    # Submit token renewal (renew.py + systemd) & guest RBAC
 ├── scripts/
 │   ├── check-server.py          # Single-server K3s acceptance check (runs in Debian VM or --offline)
+│   ├── make-guest-kubeconfig.sh # Generates a shareable, namespace-limited Wi-Fi guest kubeconfig
 │   └── test.sh                  # Runs all offline checks
-├── examples/                    # Sample workloads (shards.py, network.py, encode.py, ffmpeg/Dockerfile)
+├── examples/                    # Sample workloads (shards.py, network.py, encode.py, arena/)
 ├── inventory/                   # Sanitized hardware inventories for all 4 Macs
 ├── docs/                        # Step-by-step guides (00 through 05)
 └── tests/                       # Unit & manifest consistency tests
@@ -63,6 +64,12 @@ Requires Python 3.10+, OpenSSH and SCP. No third-party Python packages are requi
 ./lab logs <job-name>
 ./lab collect <job-name>
 ./lab view
+
+# Multi-node live web demo (1 pod per Dragon Warrior, NodePort 30080)
+kubectl apply -k examples/arena
+
+# Shareable Wi-Fi guest kubeconfig (limited to namespace `maclab`, no Secrets)
+./scripts/make-guest-kubeconfig.sh 168h private/dragon-warriors-guest.kubeconfig
 ```
 
 `examples/shards.py` counts primes below 200,000 across disjoint shards; summing `primes` across all shards yields **17,984**.

@@ -195,6 +195,16 @@ class LabTests(unittest.TestCase):
             container = spec["containers"][0]
             self.assertEqual(container["image"], jobs.IMAGE)
             compile(container["command"][-1], "embedded", "exec")
+        guest_docs = docs("auth/guest-rbac.yaml")
+        guest_role = next(x for x in guest_docs if x["kind"] == "Role")
+        self.assertEqual(guest_role["metadata"]["namespace"], "maclab")
+        self.assertFalse(any("secrets" in x["resources"] for x in guest_role["rules"]))
+        arena_kustom = yaml.safe_load((ROOT / "examples" / "arena" / "kustomization.yaml").read_text(encoding="utf8"))
+        for fname in arena_kustom["resources"]:
+            self.assertTrue((ROOT / "examples" / "arena" / fname).is_file(), fname)
+        for fname in arena_kustom["configMapGenerator"][0]["files"]:
+            self.assertTrue((ROOT / "examples" / "arena" / fname).is_file(), fname)
+        compile((ROOT / "examples" / "arena" / "server.py").read_text(encoding="utf8"), "arena/server.py", "exec")
 
 
 if __name__ == "__main__":

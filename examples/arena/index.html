@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Dragon Warriors Arena</title>
+<style>
+:root{
+  --bg:#0c0a09;--panel:#151110;--panel2:#1c1715;--line:#2e2622;--text:#f4ebe1;--mute:#a8998b;--dim:#6f625a;
+  --ember:#ff6a2b;--gold:#ffb648;--bad:#ff4d5e;--ok:#4ade80;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:"Avenir Next","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);min-height:100vh;
+  background-image:radial-gradient(900px 420px at 85% -10%,#ff6a2b22,transparent 70%),radial-gradient(700px 380px at -10% 110%,#ffb64812,transparent 70%),
+  repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 4px)}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 48px}
+.mono{font-family:var(--mono)}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.mark{width:42px;height:42px;flex:none}
+h1{margin:0;font-size:22px;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+h1 b{color:var(--ember)}
+.sub{color:var(--mute);font:12px var(--mono);letter-spacing:.04em}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--mute);border:1px solid var(--line);padding:6px 12px;border-radius:99px;background:var(--panel)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.status.on .dot{background:var(--ok);box-shadow:0 0 0 0 #4ade8088;animation:beat 2s infinite}
+.status.err .dot{background:var(--bad)}
+@keyframes beat{70%{box-shadow:0 0 0 7px #4ade8000}100%{box-shadow:0 0 0 0 #4ade8000}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px}
+.label{font:11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+/* hero */
+.hero{position:relative;overflow:hidden;padding:22px 24px;display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;--c:var(--ember)}
+.hero::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+.orb{position:relative;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6,transparent 40%),var(--c);box-shadow:0 0 34px -4px var(--c)}
+.orb::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--c);opacity:0}
+.hero.pulse .orb::after{animation:ring .9s ease-out}
+.hero.pulse .who{animation:pop .5s ease-out}
+@keyframes ring{from{opacity:.9;transform:scale(.85)}to{opacity:0;transform:scale(1.7)}}
+@keyframes pop{from{transform:translateY(4px);opacity:.3}}
+.who{font:800 clamp(24px,4.6vw,40px)/1.1 var(--mono);color:var(--c);letter-spacing:-.01em;word-break:break-all}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font:13px var(--mono);color:var(--mute)}
+.meta span b{color:var(--text);font-weight:600}
+.rtt{text-align:right}
+.rtt .big{font:700 34px/1 var(--mono);color:var(--gold)}
+.rtt .big small{font-size:14px;color:var(--mute)}
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0}
+button{font:600 13px var(--mono);color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;transition:transform .12s,border-color .15s,background .15s}
+button:hover:not(:disabled){border-color:var(--ember);background:#24190f}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:progress}
+button.primary{background:linear-gradient(180deg,#ff7a3a,#e2531a);border-color:#ff8b52;color:#1a0b03}
+button.primary:hover:not(:disabled){background:linear-gradient(180deg,#ff8c50,#f05d20)}
+button.ghost{background:none;color:var(--mute)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.toggle{display:flex;align-items:center;gap:10px;font:13px var(--mono);color:var(--mute);cursor:pointer;user-select:none;padding:4px 6px}
+.toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.sw{width:40px;height:22px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mute);transition:transform .2s,background .2s}
+.toggle input:checked+.sw{background:#3b2414}
+.toggle input:checked+.sw::after{transform:translateX(18px);background:var(--ember)}
+.toggle input:focus-visible+.sw{outline:2px solid var(--gold);outline-offset:2px}
+.spacer{flex:1}
+.race{font:12px var(--mono);color:var(--mute);min-height:18px;margin:-6px 0 14px}
+.race b{color:var(--gold)}
+/* distribution */
+.dist{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line);margin:8px 0 16px}
+.dist i{display:block;height:100%;transition:width .4s ease}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+/* fleet */
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.node{padding:16px 16px 14px;position:relative;--c:var(--ember);transition:border-color .3s}
+.node.idle{opacity:.55}
+.node.flash{animation:flash .8s ease-out}
+@keyframes flash{0%{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 28px -6px var(--c)}100%{box-shadow:0 0 0 0 transparent}}
+.nh{display:flex;align-items:center;gap:8px}
+.nh .chip{width:10px;height:10px;border-radius:3px;background:var(--c);box-shadow:0 0 10px var(--c)}
+.nh .name{font:700 15px var(--mono)}
+.nh .hits{margin-left:auto;font:800 26px/1 var(--mono);color:var(--c)}
+.bar{height:6px;border-radius:99px;background:var(--line);margin:12px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--c);transition:width .4s ease}
+.share{font:11px var(--mono);color:var(--mute);display:flex;justify-content:space-between}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:12px 0 0;font:12px var(--mono)}
+dt{color:var(--dim)}
+dd{margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dd.hot{color:var(--gold);font-weight:700}
+/* log */
+.logcard{margin-top:22px;padding:16px 4px 8px}
+.logcard .sec{padding:0 16px 8px}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}
+th{text-align:left;font-weight:400;color:var(--dim);padding:6px 16px;border-bottom:1px solid var(--line)}
+td{padding:6px 16px;border-bottom:1px solid #ffffff08;white-space:nowrap}
+td.n{text-align:right}
+th.n{text-align:right}
+tr.new{animation:rowin .6s ease-out}
+@keyframes rowin{from{background:#ff6a2b22}}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:99px;border:1px solid var(--c);color:var(--c);font-weight:600}
+.badge.err{--c:var(--bad)}
+.empty td{color:var(--dim);text-align:center;padding:18px}
+footer{margin-top:20px;color:var(--dim);font:11px var(--mono);text-align:center}
+@media (max-width:640px){
+  .hero{grid-template-columns:auto 1fr;padding:18px}
+  .rtt{grid-column:1/-1;text-align:left;display:flex;gap:16px;align-items:baseline}
+  .orb{width:46px;height:46px}
+  .status{margin-left:0}
+  .hide-sm{display:none}
+  td,th{padding:6px 10px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff6a2b"/><stop offset="1" stop-color="#ffb648"/></linearGradient></defs><path fill="url(#g)" d="M24 3c3 7 11 10 11 21a11 11 0 0 1-22 0c0-5 2-8 5-11 0 4 2 6 4 7-1-7 0-12 2-17z"/><path fill="#0c0a09" d="M24 26c2 2 4 4 4 7a4 4 0 0 1-8 0c0-3 2-5 4-7z"/></svg>
+  <div>
+    <h1>Dragon Warriors <b>Arena</b></h1>
+    <div class="sub">k3s · vintage MacBook Pros · watch kube-proxy pick a fighter</div>
+  </div>
+  <div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
+</header>
+
+<section class="card hero" id="hero" aria-live="polite">
+  <div class="orb" aria-hidden="true"></div>
+  <div>
+    <div class="label">Latest responder</div>
+    <div class="who" id="hNode">waiting…</div>
+    <div class="meta">
+      <span>pod <b id="hPod">—</b></span>
+      <span>ip <b id="hIp">—</b></span>
+      <span>hit <b id="hHit">—</b></span>
+    </div>
+  </div>
+  <div class="rtt">
+    <div class="label">round trip</div>
+    <div class="big" id="hRtt">—<small> ms</small></div>
+    <div class="meta" style="justify-content:flex-end"><span>compute <b id="hWork">—</b></span></div>
+  </div>
+</section>
+
+<div class="controls">
+  <button class="primary" id="bPing">Ping once</button>
+  <button id="bVolley">Fire 12 requests</button>
+  <button id="bBurst">Run CPU burst (6× primes)</button>
+  <label class="toggle"><input type="checkbox" id="auto"><span class="sw"></span>Auto-poll 2s</label>
+  <span class="spacer"></span>
+  <button class="ghost" id="bReset">Reset counters</button>
+</div>
+<div class="race" id="race" aria-live="polite"></div>
+
+<div class="sec"><span class="label">Fleet · load distribution</span><span class="label" id="total">0 hits</span></div>
+<div class="dist" id="dist" aria-hidden="true"></div>
+<section class="fleet" id="fleet"></section>
+
+<section class="card logcard">
+  <div class="sec"><span class="label">Request log</span><span class="label">last 12</span></div>
+  <table>
+    <thead><tr><th>time</th><th>node</th><th class="hide-sm">pod</th><th class="n">rtt</th><th class="n">compute</th></tr></thead>
+    <tbody id="log"><tr class="empty"><td colspan="5">no hits yet — press Ping once</td></tr></tbody>
+  </table>
+</section>
+<footer>Each request goes through the Service. kube-proxy picks the pod, and the pod reports which Mac it runs on.</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var API="api/hit";
+var SEED=["dragon-warrior-1","dragon-warrior-3","dragon-warrior-4"];
+var COLORS={"dragon-warrior-1":"#ff7a3d","dragon-warrior-2":"#b48cff","dragon-warrior-3":"#3ddc97","dragon-warrior-4":"#4cc3ff"};
+var nodes={},total=0,logRows=[],busy=0,timer=null;
+var $=function(id){return document.getElementById(id)};
+
+function color(n){
+  if(COLORS[n])return COLORS[n];
+  var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%360;
+  return COLORS[n]="hsl("+h+" 80% 64%)";
+}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function fmt(v,d){return v==null||v===""?"—":(typeof v==="number"?v.toFixed(d||0):String(v))}
+function up(s){if(s==null)return"—";s=Math.floor(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+"h "+m+"m":m?m+"m "+s%60+"s":s+"s"}
+function retrigger(e,c){e.classList.remove(c);void e.offsetWidth;e.classList.add(c)}
+
+function ensure(name){
+  if(nodes[name])return nodes[name];
+  var c=color(name),card=el("article","card node idle"),f={};
+  card.style.setProperty("--c",c);
+  var h=el("div","nh");h.appendChild(el("span","chip"));h.appendChild(el("span","name",name));
+  f.hits=el("span","hits","0");h.appendChild(f.hits);card.appendChild(h);
+  var bar=el("div","bar");f.bar=el("i");bar.appendChild(f.bar);card.appendChild(bar);
+  var sh=el("div","share");f.pct=el("span",null,"0% of traffic");f.ago=el("span",null,"idle");sh.appendChild(f.pct);sh.appendChild(f.ago);card.appendChild(sh);
+  var dl=el("dl");
+  [["pod","pod"],["pod ip","ip"],["vCPU","cpus"],["load 1m","load"],["uptime","up"],["prime burst","work"],["best burst","best"]].forEach(function(r){
+    dl.appendChild(el("dt",null,r[0]));f[r[1]]=el("dd",null,"—");dl.appendChild(f[r[1]]);
+  });
+  f.work.className="hot";card.appendChild(dl);
+  var seg=el("i");seg.style.background=c;seg.title=name;$("dist").appendChild(seg);
+  var n=nodes[name]={name:name,hits:0,best:null,last:0,card:card,f:f,seg:seg};
+  var fleet=$("fleet"),names=Object.keys(nodes).sort();
+  fleet.insertBefore(card,(nodes[names[names.indexOf(name)+1]]||{}).card||null);
+  return n;
+}
+
+function render(){
+  $("total").textContent=total+" hit"+(total===1?"":"s");
+  var now=Date.now();
+  Object.keys(nodes).forEach(function(k){
+    var n=nodes[k],p=total?n.hits/total*100:0;
+    n.f.hits.textContent=n.hits;n.f.bar.style.width=p+"%";
+    n.f.pct.textContent=p.toFixed(0)+"% of traffic";
+    n.seg.style.width=(total?p:100/Object.keys(nodes).length)+"%";
+    n.seg.style.opacity=total?1:.25;
+    n.f.ago.textContent=n.last?Math.max(0,Math.round((now-n.last)/1000))+"s ago":"idle";
+    n.card.classList.toggle("idle",!n.hits);
+  });
+}
+
+function setStatus(kind,txt){var s=$("status");s.className="status "+kind;$("statusText").textContent=txt}
+
+function addLog(d,rtt,err){
+  var tb=$("log");if(!logRows.length)tb.textContent="";
+  var tr=el("tr","new"),t=new Date();
+  tr.appendChild(el("td",null,t.toLocaleTimeString([], {hour12:false})));
+  var td=el("td"),b=el("span",err?"badge err":"badge",err?"error":d.node);
+  if(!err)b.style.setProperty("--c",color(d.node));
+  td.appendChild(b);tr.appendChild(td);
+  var pod=el("td","hide-sm",err?err:d.pod);pod.style.color="var(--mute)";tr.appendChild(pod);
+  tr.appendChild(el("td","n",rtt==null?"—":rtt.toFixed(0)+" ms"));
+  tr.appendChild(el("td","n",err||d.work_ms==null?"—":fmt(d.work_ms,1)+" ms"));
+  tb.insertBefore(tr,tb.firstChild);logRows.unshift(tr);
+  while(logRows.length>12)tb.removeChild(logRows.pop());
+}
+
+function land(d,rtt){
+  var name=String(d.node||"unknown"),n=ensure(name),f=n.f;
+  n.hits++;total++;n.last=Date.now();
+  f.pod.textContent=fmt(d.pod);f.pod.title=fmt(d.pod);
+  f.ip.textContent=fmt(d.pod_ip);f.cpus.textContent=fmt(d.cpus);
+  f.load.textContent=fmt(d.load_1m,2);f.up.textContent=up(d.uptime_s);
+  if(d.work_ms!=null){
+    f.work.textContent=fmt(d.work_ms,1)+" ms";
+    if(n.best==null||d.work_ms<n.best)n.best=d.work_ms;
+    f.best.textContent=fmt(n.best,1)+" ms";
+  }
+  retrigger(n.card,"flash");
+  var hero=$("hero"),c=color(name);
+  hero.style.setProperty("--c",c);
+  $("hNode").textContent=name;$("hPod").textContent=fmt(d.pod);$("hIp").textContent=fmt(d.pod_ip);
+  $("hHit").textContent=d.pod_hits!=null?"#"+d.pod_hits:"—";
+  $("hRtt").firstChild.nodeValue=rtt.toFixed(0);
+  $("hWork").textContent=d.work_ms!=null?fmt(d.work_ms,1)+" ms · "+fmt(d.work_primes)+" primes":"—";
+  retrigger(hero,"pulse");
+  addLog(d,rtt);render();
+  setStatus("on","live · "+Object.keys(nodes).filter(function(k){return nodes[k].hits}).length+" mac(s) answered");
+}
+
+function hit(work){
+  var t0=performance.now();
+  return fetch(API+(work?"?work=1":""),{cache:"no-store"})
+    .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
+    .then(function(d){var rtt=performance.now()-t0;land(d,rtt);return{d:d,rtt:rtt}})
+    .catch(function(e){addLog(null,performance.now()-t0,e.message||"failed");setStatus("err","unreachable");return null});
+}
+
+function guard(fn){return function(){
+  if(busy)return;busy++;lock(true);
+  Promise.resolve(fn()).then(function(){busy--;lock(false)},function(){busy--;lock(false)});
+}}
+function lock(v){["bPing","bVolley","bBurst","bReset"].forEach(function(id){$(id).disabled=v})}
+
+function pool(count,size,work){
+  var i=0,out=[];
+  function next(){if(i>=count)return Promise.resolve();i++;return hit(work).then(function(r){if(r)out.push(r);return next()})}
+  var w=[];for(var k=0;k<size;k++)w.push(next());
+  return Promise.all(w).then(function(){return out});
+}
+
+$("bPing").onclick=guard(function(){return hit(false)});
+$("bVolley").onclick=guard(function(){
+  $("race").textContent="Volley: 12 requests, 3 at a time…";
+  return pool(12,3,false).then(function(r){
+    var c={};r.forEach(function(x){c[x.d.node]=(c[x.d.node]||0)+1});
+    $("race").textContent="Volley spread → "+Object.keys(c).sort().map(function(k){return k.replace("dragon-warrior-","dw-")+": "+c[k]}).join(" · ");
+  });
+});
+$("bBurst").onclick=guard(function(){
+  $("race").textContent="Prime race: 6 bursts in flight…";
+  var a=[];for(var i=0;i<6;i++)a.push(hit(true));
+  return Promise.all(a).then(function(r){
+    var best={};r.forEach(function(x){if(x&&x.d.work_ms!=null){var n=x.d.node;if(best[n]==null||x.d.work_ms<best[n])best[n]=x.d.work_ms}});
+    var ks=Object.keys(best).sort(function(a,b){return best[a]-best[b]});
+    var race=$("race");race.textContent="";
+    if(!ks.length){race.textContent="Prime race: no results";return}
+    race.appendChild(document.createTextNode("Prime race 🏁 "));
+    ks.forEach(function(k,i){
+      var s=el(i?"span":"b",null,(i?" · ":"")+k.replace("dragon-warrior-","dw-")+" "+best[k].toFixed(1)+" ms"+(i?"":" 🐉"));
+      race.appendChild(s);
+    });
+  });
+});
+$("bReset").onclick=function(){
+  total=0;Object.keys(nodes).forEach(function(k){var n=nodes[k];n.hits=0;n.best=null;n.last=0;n.f.best.textContent="—";n.f.work.textContent="—"});
+  logRows=[];$("log").innerHTML='<tr class="empty"><td colspan="5">counters reset</td></tr>';
+  $("race").textContent="";render();
+};
+$("auto").onchange=function(){
+  clearInterval(timer);timer=null;
+  if(this.checked)timer=setInterval(function(){if(!busy&&!document.hidden)hit(false)},2000);
+};
+setInterval(render,1000);
+
+SEED.forEach(ensure);render();
+hit(false);
+})();
+</script>
+</body>
+</html>
