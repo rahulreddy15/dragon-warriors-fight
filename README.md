@@ -4,18 +4,18 @@ Running a K3s Kubernetes cluster (plus native macOS SSH/video batch jobs) across
 
 **Current status** · See [TASKS.md](TASKS.md) for the live checklist.
 
-- Hardware inventories collected for all four Intel Macs ([`inventory/`](inventory/)).
-- Passwordless SSH and live distributed Python shards verified from the M5 Pro on `dragon-warrior-3` and `dragon-warrior-4`.
-- **Next milestone:** connect `dragon-warrior-1`, disable AC sleep, install UTM + Debian 13 amd64, bring up the single-node K3s server and pass [`scripts/check-server.py`](scripts/check-server.py), then join workers one by one.
+- **3-node K3s cluster (`v1.37.4+k3s1`) is live** across `dragon-warrior-1` (control-plane), `dragon-warrior-3` (worker), and `dragon-warrior-4` (worker) on Debian 13 amd64 UTM guests over bridged Wi-Fi.
+- Single-server acceptance ([`scripts/check-server.py`](scripts/check-server.py)), restricted `lab-api` submission + token renewal, cross-node VXLAN (`examples/network.py`), node metrics (`kubectl top nodes`), and multi-node `--pool worker` Indexed Jobs (`17,984` primes across both i7 workers) all passed.
+- **Next milestones:** reserve guest DHCP leases on the router, verify reboot recovery & off-host SQLite backup, and optionally bring `dragon-warrior-2` online.
 
 ## Fleet
 
-| Node | Model | CPU | macOS | RAM | Free SSD | Planned Debian 13 VM role |
+| Node | Model | CPU | macOS | RAM | Free SSD | Debian 13 VM role & status |
 |---|---|---|---|---:|---:|---|
-| [`dragon-warrior-1`](inventory/dragon-warrior-1.json) | MacBookPro16,1 | i9-9880H (8c/16t) | 26.7.4 | 16 GiB | 734 GiB | **K3s server** (SQLite) + jobs |
-| [`dragon-warrior-2`](inventory/dragon-warrior-2.json) | MacBookPro15,1 | i9-9880H (8c/16t) | 15.8.4 | 16 GiB | 410 GiB | Optional K3s agent / native worker |
-| [`dragon-warrior-3`](inventory/dragon-warrior-3.json) | MacBookPro11,3 | i7-4850HQ (4c/8t) | 11.7.11 | 16 GiB | 437 GiB | First K3s agent |
-| [`dragon-warrior-4`](inventory/dragon-warrior-4.json) | MacBookPro11,3 | i7-4870HQ (4c/8t) | 11.7.11 | 16 GiB | 207 GiB | Second K3s agent |
+| [`dragon-warrior-1`](inventory/dragon-warrior-1.json) | MacBookPro16,1 | i9-9880H (8c/16t) | 26.7.5 | 16 GiB | 736 GiB | **K3s server** (SQLite) — **Live** (4 vCPU, 8 GiB, 64 GiB) |
+| [`dragon-warrior-2`](inventory/dragon-warrior-2.json) | MacBookPro15,1 | i9-9880H (8c/16t) | 15.8.4 | 16 GiB | 410 GiB | Optional K3s agent / native worker — Pending |
+| [`dragon-warrior-3`](inventory/dragon-warrior-3.json) | MacBookPro11,3 | i7-4850HQ (4c/8t) | 11.7.11 | 16 GiB | 429 GiB | **K3s agent** (`worker`) — **Live** (4 vCPU, 8 GiB, 64 GiB) |
+| [`dragon-warrior-4`](inventory/dragon-warrior-4.json) | MacBookPro11,3 | i7-4870HQ (4c/8t) | 11.7.11 | 16 GiB | 200 GiB | **K3s agent** (`worker`) — **Live** (2 vCPU, 6 GiB, 64 GiB) |
 
 The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
 

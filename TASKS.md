@@ -4,59 +4,42 @@ Updated 25 December 2026 · [README](README.md) · [K3s install guide](docs/03-k
 
 ## Where we are
 
-- All four Mac inventories are collected and checked into [`inventory/`](inventory/).
-- All four Macs report `kern.hv_support: 1` (Intel hardware virtualization supported) and `sleep 1` on AC power (needs disabling before running VMs).
-- Native SSH, Python 3.14.11, CPU and 720p `avconvert` video were verified on Dragons 2, 3 and 4.
-- Passwordless SSH and live `./lab ssh` sharding are verified from the **M5 Pro** on `dragon-warrior-3` and `dragon-warrior-4`.
-- **Not built yet:** no Debian 13 VM or K3s node is live yet.
-
-### Verified baseline (native runs)
-
-| Node | CPU | macOS | 1-proc tasks/s | 4-proc tasks/s | 720p encode fps | Notes |
-|---|---|---|---:|---:|---:|---|
-| `dragon-warrior-1` | i9-9880H | 26.7.4 | — | — | — | Planned K3s server, 734 GiB free |
-| `dragon-warrior-2` | i9-9880H | 15.8.4 | 9.28 | 35.77 | 77.7 | 410 GiB free, battery `Check Battery` |
-| `dragon-warrior-3` | i7-4850HQ | 11.7.11 | 6.83 | 25.38 | 77.9 | 437 GiB free, battery `Check Battery` |
-| `dragon-warrior-4` | i7-4870HQ | 11.7.11 | 7.26 | 27.49 | 115.9 | 207 GiB free, battery `Check Battery` |
+- **3-node K3s cluster (`v1.37.4+k3s1`) is live** over bridged Wi-Fi on Debian 13 (Trixie) amd64 UTM guests:
+  - `dragon-warrior-1` (control-plane, 4 vCPU, 8 GiB RAM, 64 GiB SSD) — `Ready`
+  - `dragon-warrior-3` (`maclab.pool=worker`, 4 vCPU, 8 GiB RAM, 64 GiB SSD) — `Ready`
+  - `dragon-warrior-4` (`maclab.pool=worker`, 2 vCPU, 6 GiB RAM, 64 GiB SSD) — `Ready`
+- All three active Macs have AC sleep disabled (`sleep 0`), verified Python 3.14.11, and passwordless SSH from the M5 Pro.
+- Verified end-to-end: live [`scripts/check-server.py`](scripts/check-server.py), restricted `lab-api` submission + systemd token renewal, `kubectl top nodes` metrics across all 3 nodes, cross-node VXLAN (`examples/network.py`: `dragon-warrior-3 -> dragon-warrior-1: DNS and 256 KiB OK`), and a 12-shard `--pool worker` Indexed Job distributed across both i7 workers (`17,984` primes).
+- **Remaining:** router DHCP reservations for the 3 VM MAC addresses, reboot/recovery rehearsal + encrypted off-host SQLite backup, and optionally bringing `dragon-warrior-2` online.
 
 ## Completed
 
-- [x] **M0 · Inventories** — Collected sanitized hardware inventories for all four Macs (`dragon-warrior-1` through `dragon-warrior-4`).
-- [x] **M1 · Native worker checks** — Verified SSH, per-user Python 3.14.11, prime-counting CPU shards (17,984) and 720p `avconvert` video on Dragons 2, 3 and 4.
-- [x] **M2 · Repo cleanup & M5 Pro readiness** — Reorganized repo for macOS/Linux, passed `./scripts/test.sh`, verified passwordless SSH + `./lab probe` + `./lab ssh` from M5 Pro to Dragons 3 and 4.
-
-## Next: Controller & host prep
-
-- [ ] **P1** Bring `dragon-warrior-1` (and optionally `dragon-warrior-2`) online on local Wi-Fi, configure passwordless SSH from the M5 Pro using [`config/ssh-config.example`](config/ssh-config.example), and confirm `./lab probe dragon-warrior-1 dragon-warrior-2 dragon-warrior-3 dragon-warrior-4`.
-- [ ] **P2** Disable automatic AC sleep (`sudo pmset -c sleep 0`, or System Settings → Battery → Options) on participating Macs while plugged in with lids open and clear vents.
-- [ ] **P3** Reserve DHCP IPv4 leases on the router for the physical Macs (and later for each Debian VM's virtual MAC address).
+- [x] **M0 · Inventories** — Collected sanitized hardware inventories for all four Macs ([`inventory/`](inventory/)).
+- [x] **M1 · Native worker checks** — Verified SSH, per-user Python 3.14.11, and prime-counting shards (17,984) on Dragons 1, 2, 3 and 4 (plus 720p `avconvert` on 2–4).
+- [x] **M2 · Repo cleanup & M5 Pro readiness** — Reorganized repo for macOS/Linux, passed `./scripts/test.sh`, verified passwordless SSH + `./lab probe` + `./lab ssh` from the M5 Pro.
 
 ## Phase 1: Single K3s server (`dragon-warrior-1`)
 
-Complete this phase before joining any worker agents.
+- [x] **S1** Collect and review `dragon-warrior-1` inventory (`MacBookPro16,1`, i9-9880H, 16 GiB RAM, 736 GiB free, macOS 26.7.5, HV supported).
+- [x] **S2** Verify stable [UTM 5.0.9](https://github.com/utmapp/UTM/releases/tag/v5.0.9-2) on `dragon-warrior-1` and boot Debian 13 amd64 (`vm-dragon-warrior-1`, 4 vCPUs, 8 GiB RAM, 64 GiB virtual SSD, bridged `en0`, headless `cloud-init`).
+- [x] **S3** Verify bridged Wi-Fi lease, SSH from M5 Pro (`lab-admin`), DNS, NTP clock, `cgroup2fs`, zero swap, and zero overlap with `10.42.0.0/16` or `10.43.0.0/16`.
+- [x] **S4** Install K3s server (`v1.37.4+k3s1`, SQLite) with private config from [`k3s/config/server.yaml`](k3s/config/server.yaml) and dedicated agent secret; confirm `dragon-warrior-1` is `Ready`.
+- [x] **S5** Apply [`k3s/manifests/`](k3s/manifests/), create `labsubmit`, enable [`k3s/auth/`](k3s/auth/) renewal timer, and verify `lab-api` from the M5 Pro.
+- [x] **S6** Pass live [`scripts/check-server.py`](scripts/check-server.py) inside Debian (API, node, CoreDNS, metrics, RBAC denials, 256 KiB echo, 6 shards = 17,984 primes).
+- [x] **S7** Verify `./lab status`, `./lab submit`, `./lab logs`, and `./lab collect` from the M5 Pro.
+- [ ] **S8** Reserve `vm-dragon-warrior-1`'s DHCP IP on the router (by its virtual MAC), test guest reboot + controlled Mac restart, verify token renewal, and take an encrypted off-host backup of `/var/lib/rancher/k3s/server/db/` + matching `token`.
 
-- [x] **S1** Collect and review `dragon-warrior-1` inventory (`MacBookPro16,1`, i9-9880H, 16 GiB RAM, 734 GiB free, macOS 26.7.4 build `25G429`, HV supported).
-- [ ] **S2** Install stable [UTM 5.0.9+](https://github.com/utmapp/UTM/releases/tag/v5.0.9-2) on `dragon-warrior-1` and boot Debian 13 amd64 netinst (2 vCPUs, 6 GiB RAM, 64 GiB virtual SSD, 1 virtio bridged NIC, hostname `vm-dragon-warrior-1`, no desktop).
-- [ ] **S3** Verify bridged Wi-Fi lease, reserve the VM's DHCP IP, and confirm `ssh lab-admin hostname` returns `vm-dragon-warrior-1` across a guest reboot. Check DNS, time, cgroups v2, no swap, and no overlap with `10.42.0.0/16` or `10.43.0.0/16`.
-- [ ] **S4** Prepare Debian packages ([`docs/03-k3s.md`](docs/03-k3s.md#prepare-each-guest)), customize [`k3s/config/server.yaml`](k3s/config/server.yaml) into `private/dragon-warrior-1.yaml`, install K3s server (SQLite) with a dedicated agent secret, record the exact `+k3sN` release, and confirm `dragon-warrior-1` is `Ready`.
-- [ ] **S5** Apply [`k3s/manifests/`](k3s/manifests/), create `labsubmit`, install [`k3s/auth/`](k3s/auth/) token renewal timer, and verify `lab-api` SSH alias from the M5 Pro.
-- [ ] **S6** Run [`scripts/check-server.py`](scripts/check-server.py) inside Debian (live, without `--offline`). Require all checks passing (API, node, DNS, metrics, RBAC denials, 256 KiB echo, 6 shards = 17,984 primes).
-- [ ] **S7** From the M5 Pro, verify `./lab status`, `./lab submit`, `./lab logs`, `./lab collect`, and `./lab view`. Confirm Jobs survive disconnecting the controller.
-- [ ] **S8** Reboot Debian and perform a controlled Mac restart; verify IP stability, Job persistence, and token renewal. Take an encrypted off-host backup of `/var/lib/rancher/k3s/server/db/` + matching `token`.
+## Phase 2: Worker rollout
 
-## Phase 2: Worker rollout (`dragon-warrior-3`, `dragon-warrior-4`, optional `dragon-warrior-2`)
-
-Use the exact same K3s release as the server and the dedicated agent token.
-
-- [ ] **W1** Install [UTM 4.7.5 build 118](https://github.com/utmapp/UTM/releases/tag/v4.7.5) on Big Sur (`dragon-warrior-3`), create Debian 13 guest `vm-dragon-warrior-3` (2 vCPUs, 6 GiB RAM, 64 GiB SSD), verify bridged IP and TCP 6443 reachability to Dragon 1.
-- [ ] **W2** Join `dragon-warrior-3` using [`k3s/config/agent.yaml`](k3s/config/agent.yaml). Verify `Ready`, metrics, `--pool worker` Job placement, and the [cross-node network test](docs/02-network.md#cross-node-test) (`examples/network.py`).
-- [ ] **W3** Repeat W1–W2 for `dragon-warrior-4` (`vm-dragon-warrior-4`). Confirm shards distribute across both i7 agents and reconnect after restart.
-- [ ] **W4** Decide whether `dragon-warrior-2` stays native-only or joins as a third K3s agent (`vm-dragon-warrior-2`).
-- [ ] **W5** Measure guest-to-guest throughput (`iperf3`), latency, and MTU (`docs/02-network.md`). Wire Dragon 1 via Ethernet only if Wi-Fi bridging or throughput becomes a bottleneck.
+- [x] **W1** Install [UTM 4.7.5 build 118](https://github.com/utmapp/UTM/releases/tag/v4.7.5) on Big Sur (`dragon-warrior-3`), boot Debian 13 `vm-dragon-warrior-3` (4 vCPUs, 8 GiB RAM, 64 GiB SSD), verify bridged Wi-Fi, 1500-byte MTU, and TCP 6443 to Dragon 1.
+- [x] **W2** Join `dragon-warrior-3` (`v1.37.4+k3s1`) using [`k3s/config/agent.yaml`](k3s/config/agent.yaml). Verify `Ready`, metrics, `--pool worker` placement, and [cross-node VXLAN test](docs/02-network.md#cross-node-test) (`examples/network.py`).
+- [x] **W3** Repeat W1–W2 for `dragon-warrior-4` (`vm-dragon-warrior-4`, 2 vCPUs, 6 GiB RAM, 64 GiB SSD). Confirm 12-shard `--pool worker` Job distributes across both i7 agents and returns 17,984 primes.
+- [ ] **W4** Reserve DHCP leases on the router for `vm-dragon-warrior-3` and `vm-dragon-warrior-4` virtual MACs and verify rejoin after guest restart.
+- [ ] **W5** Bring `dragon-warrior-2` online and decide whether it stays native-only or joins as a third K3s agent (`vm-dragon-warrior-2`).
 
 ## Phase 3: Real workloads & operations
 
-- [ ] **O1** Tune pod CPU/memory requests and `maclab` ResourceQuota from observed `kubectl top` usage.
+- [ ] **O1** Tune pod CPU/memory requests and `maclab` ResourceQuota from observed `kubectl top` usage (now that nodes have 10 total vCPUs and 22 GiB RAM).
 - [ ] **O2** Test worker loss / recovery and document routine health checks, cordon/drain, and upgrades.
-- [ ] **O3** Deploy one useful recurring CronJob and one useful private service.
+- [ ] **O3** Deploy one useful recurring CronJob and one useful private service (and test `./lab view` tunnel).
 - [ ] **O4** Compare native `avconvert` vs Debian/container `ffmpeg` (`examples/encode.py`) on real clips before committing to a media workflow.
