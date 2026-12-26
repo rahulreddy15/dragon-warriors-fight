@@ -165,6 +165,7 @@ class LabTests(unittest.TestCase):
                 self.assertEqual(resolve("vm-" + name), (f"192.168.50.{address}", "operator"))
         self.assertEqual(resolve("lab-api"), ("192.168.50.41", "labsubmit"))
         self.assertEqual(resolve("lab-admin"), resolve("vm-dragon-warrior-1"))
+        self.assertEqual(resolve("ronin-1"), ("192.168.50.51", "operator"))
 
     @unittest.skipUnless(yaml, "Optional manifest checks need PyYAML")
     def test_template_consistency(self):
@@ -211,6 +212,34 @@ class LabTests(unittest.TestCase):
         cnpg_cluster = yaml.safe_load((ROOT / "examples" / "cnpg" / "cluster.yaml").read_text(encoding="utf8"))
         self.assertEqual(cnpg_cluster["kind"], "Cluster")
         self.assertEqual(cnpg_cluster["spec"]["instances"], 3)
+        gpu_agent = docs("config/gpu-agent.yaml")[0]
+        self.assertEqual(gpu_agent["server"], f'https://{server["node-ip"]}:6443')
+        self.assertEqual(gpu_agent["node-name"], "ronin-1")
+        self.assertIn("maclab.pool=gpu", gpu_agent["node-label"])
+        self.assertIn("maclab.power=grid", gpu_agent["node-label"])
+        self.assertIn("maclab.power=grid:NoSchedule", gpu_agent["node-taint"])
+        plugin_docs = docs("gpu/nvidia-device-plugin.yaml")
+        rc = next(x for x in plugin_docs if x["kind"] == "RuntimeClass")
+        self.assertEqual((rc["metadata"]["name"], rc["handler"]), ("nvidia", "nvidia"))
+        ds = next(x for x in plugin_docs if x["kind"] == "DaemonSet")
+        ds_spec = ds["spec"]["template"]["spec"]
+        self.assertEqual(ds_spec["runtimeClassName"], "nvidia")
+        self.assertEqual(ds_spec["nodeSelector"]["maclab.pool"], "gpu")
+        for path in ("nvidia-smi-job.yaml", "ollama.yaml"):
+            items = list(yaml.safe_load_all((ROOT / "examples" / "gpu" / path).read_text(encoding="utf8")))
+            workload = next(x for x in items if x["kind"] in ("Job", "Deployment"))
+            pod = workload["spec"]["template"]["spec"]
+            self.assertEqual(pod["runtimeClassName"], "nvidia")
+            self.assertEqual(pod["nodeSelector"]["maclab.pool"], "gpu")
+            self.assertEqual(pod["containers"][0]["resources"]["limits"]["nvidia.com/gpu"], 1)
+
+    @unittest.skipUnless(shutil.which("bash"), "Shell syntax checks require bash")
+    def test_shell_scripts_syntax(self):
+        scripts = sorted((ROOT / "scripts").glob("*.sh"))
+        self.assertGreaterEqual(len(scripts), 6)
+        for script in scripts:
+            with self.subTest(script=script.name):
+                subprocess.check_call(["bash", "-n", str(script)])
 
 
 if __name__ == "__main__":

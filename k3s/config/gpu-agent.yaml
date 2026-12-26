@@ -1,0 +1,19 @@
+# Bare-metal GPU side agent, grid power only (no UPS).
+# ronin-1: i7-9700K (8 cores), 32 GiB RAM, RTX 2060 Super 8 GB.
+# Set node-name and node-ip separately on each new ronin-* node.
+server: "https://192.168.50.41:6443"
+token-file: /etc/rancher/k3s/agent.join
+node-name: ronin-1
+node-ip: "192.168.50.51"
+# Placeholder NIC: scripts/join-ronin.sh replaces this with the real Wi-Fi/Ethernet interface.
+flannel-iface: wlp0s20f3
+node-label:
+  - "maclab.pool=gpu"
+  - "maclab.power=grid"
+  - "maclab.gpu=rtx-2060-super"
+# Keeps steady workloads on the UPS/battery-backed dragon-warrior-* Macs during power cuts.
+node-taint:
+  - "maclab.power=grid:NoSchedule"
+kubelet-arg:
+  - "system-reserved=cpu=500m,memory=1Gi"
+  - "kube-reserved=cpu=250m,memory=1Gi"

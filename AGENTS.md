@@ -17,9 +17,10 @@ Keep edited node settings under `private/` and local aliases in `~/.ssh/config`.
 
 ## Cluster architecture and node naming
 
-- `dragon-warrior-1` to `dragon-warrior-4` name the physical Macs and their K3s nodes. Keep the same number for both.
+- `dragon-warrior-1` to `dragon-warrior-4` name the battery/UPS-backed physical Macs and their K3s nodes. Keep the same number for both.
 - `vm-dragon-warrior-1` to `vm-dragon-warrior-4` are the Debian 13 amd64 guests (Linux hostname and guest SSH alias). The K3s `node-name` has no `vm-` prefix.
-- macOS stays on all four hosts. K3s runs inside the guests. `dragon-warrior-1` is the server. Dragons 3 and 4 are the first agents and Dragon 2 is optional.
+- `ronin-<N>` (starting with `ronin-1`) names grid-powered bare-metal Linux side agents (such as GPU desktop PCs without UPS). They carry `maclab.pool=gpu`, `maclab.power=grid`, and taint `maclab.power=grid:NoSchedule` so power cuts never disrupt core cluster services.
+- macOS stays on all four Macs. K3s runs inside the Mac guests and bare-metal on `ronin-*` side agents. `dragon-warrior-1` is the server. Dragons 3 and 4 are workers and Dragon 2 is optional.
 - The M5 Pro is the primary controller and stays outside the node pool.
 - Tooling is macOS/Linux-first. See the [repository layout](README.md#repository-layout).
 

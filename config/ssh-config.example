@@ -32,7 +32,10 @@ Host vm-dragon-warrior-3 lab-w1
     HostName 192.168.50.42
 Host vm-dragon-warrior-4 lab-w2
     HostName 192.168.50.43
-Host vm-dragon-warrior-* lab-admin lab-w1 lab-w2 lab-w3
+# Grid-powered bare-metal GPU side agents (no vm- prefix).
+Host ronin-1
+    HostName 192.168.50.51
+Host vm-dragon-warrior-* ronin-* lab-admin lab-w1 lab-w2 lab-w3
     User operator
     IdentityFile ~/.ssh/maclab_admin_ed25519
     IdentitiesOnly yes

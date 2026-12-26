@@ -43,3 +43,13 @@ Updated 25 December 2026 · [README](README.md) · [K3s install guide](docs/03-k
 - [ ] **O2** Test worker loss / recovery and document routine health checks, cordon/drain, and upgrades.
 - [x] **O3** Deployed live 3-node private web service ([`examples/arena/`](examples/arena/), `NodePort 30080`) with health probes and 1 pod per Mac. *(Recurring CronJob still optional.)*
 - [ ] **O4** Compare native `avconvert` vs Debian/container `ffmpeg` (`examples/encode.py`) on real clips before committing to a media workflow.
+
+## Phase 4: Side GPU agent (`ronin-1` — i7-9700K, 32 GiB RAM, RTX 2060 Super)
+
+See [`docs/06-gpu-side-agent.md`](docs/06-gpu-side-agent.md). Tainted `maclab.power=grid:NoSchedule` so grid power cuts never affect core workloads on the Dragon Warriors.
+
+- [ ] **G1** Flash Debian 13 amd64 netinst USB from M5 Pro (`./scripts/make-debian-usb.sh`) and install headless Debian 13 on `ronin-1` (Secure Boot disabled, user `operator`, SSH server, no desktop).
+- [ ] **G2** Run `scripts/ronin-bootstrap.sh` on `ronin-1`, then enroll SSH from M5 Pro (`./scripts/enroll-ronin.sh <IP> ronin-1`) and verify `./lab probe ronin-1`.
+- [ ] **G3** Install NVIDIA open driver + Container Toolkit (`ssh ronin-1 'sudo bash -s' < scripts/ronin-gpu-setup.sh`), reboot, and verify `nvidia-smi` shows RTX 2060 Super (8192 MiB).
+- [ ] **G4** Join `ronin-1` into K3s (`./scripts/join-ronin.sh ronin-1`), verify `nvidia.com/gpu: 1` allocatable, pass `examples/gpu/nvidia-smi-job.yaml`, and test small-LLM inference with `examples/gpu/ollama.yaml`.
+- [ ] **G5** Add `ronin-1`'s MAC address to `private/dhcp-reservations.txt` for the batched router DHCP reservation pass (W5).

@@ -16,10 +16,11 @@ Running a K3s Kubernetes cluster (plus native macOS SSH/video batch jobs) across
 | [`dragon-warrior-2`](inventory/dragon-warrior-2.json) | MacBookPro15,1 | i9-9880H (8c/16t) | 15.8.4 | 16 GiB | 410 GiB | Optional K3s agent / native worker — Pending |
 | [`dragon-warrior-3`](inventory/dragon-warrior-3.json) | MacBookPro11,3 | i7-4850HQ (4c/8t) | 11.7.11 | 16 GiB | 429 GiB | **K3s agent** (`worker`) — **Live** (6 vCPU, 12 GiB, 64 GiB) |
 | [`dragon-warrior-4`](inventory/dragon-warrior-4.json) | MacBookPro11,3 | i7-4870HQ (4c/8t) | 11.7.11 | 16 GiB | 200 GiB | **K3s agent** (`worker`) — **Live** (6 vCPU, 12 GiB, 64 GiB) |
+| `ronin-1` *(side GPU agent)* | Desktop PC (bare-metal) | i7-9700K (8c/8t) + RTX 2060 Super 8 GB | Debian 13 | 32 GiB | — | **K3s GPU agent** (`pool=gpu`, `power=grid:NoSchedule`) — [Setup guide](docs/06-gpu-side-agent.md) |
 
 The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
 
-**Naming convention:** `dragon-warrior-<N>` is both the physical Mac alias and the Kubernetes `node-name`. Its Debian VM uses `vm-dragon-warrior-<N>` as its Linux hostname and guest SSH alias. See [`config/ssh-config.example`](config/ssh-config.example).
+**Naming convention:** `dragon-warrior-<N>` is both the battery/UPS-backed physical Mac alias and the Kubernetes `node-name` (its Debian VM uses `vm-dragon-warrior-<N>`). Grid-powered bare-metal side agents without UPS use **`ronin-<N>`** (tainted `maclab.power=grid:NoSchedule`). See [`config/ssh-config.example`](config/ssh-config.example).
 
 **Starting VM sizing:** 2 vCPUs, 6 GiB RAM, 64 GiB virtual SSD, 1 virtio NIC (bridged), no guest desktop. Use [UTM 5.0.9+](https://github.com/utmapp/UTM/releases/tag/v5.0.9-2) on Dragons 1 & 2, and [UTM 4.7.5 build 118](https://github.com/utmapp/UTM/releases/tag/v4.7.5) on Big Sur (Dragons 3 & 4).
 
@@ -30,14 +31,20 @@ The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
 ├── dragonlab/                   # Zero-dependency Python package (cli.py, jobs.py)
 ├── config/ssh-config.example    # ~/.ssh/config template for physical hosts & VMs
 ├── k3s/
-│   ├── config/                  # K3s daemon config templates (server.yaml, agent.yaml)
+│   ├── config/                  # K3s daemon config templates (server.yaml, agent.yaml, gpu-agent.yaml)
 │   ├── manifests/               # Kustomize manifests (namespaces, RBAC, quota, policies, echo, cron)
-│   └── auth/                    # Submit token renewal (renew.py + systemd) & guest RBAC
+│   ├── auth/                    # Submit token renewal (renew.py + systemd) & guest RBAC
+│   └── gpu/                     # NVIDIA RuntimeClass & device plugin DaemonSet (gpu pool only)
 ├── scripts/
 │   ├── check-server.py          # Single-server K3s acceptance check (runs in Debian VM or --offline)
 │   ├── make-guest-kubeconfig.sh # Generates a shareable, namespace-limited Wi-Fi guest kubeconfig
+│   ├── make-debian-usb.sh       # Safely flashes Debian 13 netinst ISO to USB from macOS
+│   ├── ronin-bootstrap.sh       # First-boot Debian setup on bare-metal side agents
+│   ├── enroll-ronin.sh          # Enrolls M5 Pro SSH key & config for a ronin side agent
+│   ├── ronin-gpu-setup.sh       # Installs NVIDIA open drivers & Container Toolkit on Debian 13
+│   ├── join-ronin.sh            # Joins a ronin GPU agent into K3s & enables NVIDIA device plugin
 │   └── test.sh                  # Runs all offline checks
-├── examples/                    # Sample workloads (shards.py, network.py, encode.py, arena/, cnpg/)
+├── examples/                    # Sample workloads (shards.py, network.py, encode.py, arena/, cnpg/, gpu/)
 ├── inventory/                   # Sanitized hardware inventories for all 4 Macs
 ├── docs/                        # Step-by-step guides (00 through 05)
 └── tests/                       # Unit & manifest consistency tests
@@ -93,6 +100,7 @@ It verifies API health, a single Ready schedulable `linux/amd64` control plane, 
 4. [K3s installation, limited submit auth & recovery](docs/03-k3s.md)
 5. [Workloads, scheduling, video & storage](docs/04-workloads.md)
 6. [Compatibility & primary sources](docs/05-references.md)
+7. [Side GPU agent (`ronin-1`: Debian 13 + RTX 2060 Super)](docs/06-gpu-side-agent.md)
 
 ## Hygiene
 
