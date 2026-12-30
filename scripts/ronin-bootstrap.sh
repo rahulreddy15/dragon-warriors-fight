@@ -23,17 +23,21 @@ install_packages() {
 }
 
 configure_sudo() {
-  if ! id operator >/dev/null 2>&1; then
-    echo "Note: user 'operator' does not exist; skipping passwordless sudo." >&2
+  local target_user="${SUDO_USER:-operator}"
+  if [[ "$target_user" == "root" ]]; then
+    target_user="operator"
+  fi
+  if [[ ! "$target_user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || ! id "$target_user" >/dev/null 2>&1; then
+    echo "Note: user '$target_user' does not exist; skipping passwordless sudo." >&2
     return 0
   fi
-  step "Configuring passwordless sudo for operator"
-  usermod -aG sudo operator
+  step "Configuring passwordless sudo for $target_user"
+  usermod -aG sudo "$target_user"
   local tmp
   tmp="$(mktemp)"
-  echo 'operator ALL=(ALL) NOPASSWD:ALL' >"$tmp"
+  printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$target_user" >"$tmp"
   visudo -cf "$tmp" >/dev/null || die "generated sudoers file is invalid."
-  install -o root -g root -m 0440 "$tmp" /etc/sudoers.d/operator-nopasswd
+  install -o root -g root -m 0440 "$tmp" "/etc/sudoers.d/${target_user}-nopasswd"
   rm -f "$tmp"
 }
 
@@ -77,10 +81,14 @@ summary() {
   ssh-keygen -A >/dev/null
   fingerprint="$(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub)"
 
+  local target_user="${SUDO_USER:-operator}"
+  [[ "$target_user" == "root" ]] && target_user="operator"
+
   cat <<EOF
 
 ================= ronin bootstrap complete =================
 Hostname:        $(hostname)
+User:            $target_user
 Interface:       ${iface:-no default route}
 IPv4 address:    ${ip4:-unknown}
 MAC address:     ${mac:-unknown}   (reserve this in your router's DHCP)
@@ -90,7 +98,7 @@ SSH fingerprint: $fingerprint
 ============================================================
 
 Next, on the M5 Pro (from the repository root):
-  ./scripts/enroll-ronin.sh ${ip4:-<IP>} $(hostname)
+  ./scripts/enroll-ronin.sh ${ip4:-<IP>} $(hostname) ${target_user}
 EOF
 }
 
