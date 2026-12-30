@@ -6,7 +6,8 @@ Running a K3s Kubernetes cluster (plus native macOS SSH/video batch jobs) across
 
 - **4-node wired Gigabit K3s cluster (`v1.37.4+k3s1`, 40 vCPUs · 44 GiB RAM · 1,150 GiB thin SSD) is live** across `dragon-warrior-1` (control-plane) and `dragon-warrior-2` / `dragon-warrior-3` / `dragon-warrior-4` (`worker` pool) on Debian 13 amd64 UTM guests bridged directly to USB Gigabit Ethernet over a managed TP-Link TL-SG2210P switch (`945 Mbps` line-rate VM-to-VM between the two i9 Macs, router DHCP reservations locked).
 - Single-server acceptance ([`scripts/check-server.py`](scripts/check-server.py)), restricted `lab-api` submission + token renewal, cross-node VXLAN (`examples/network.py` across all 3 workers), node metrics (`kubectl top nodes` on all 4 nodes), live 4-node [`examples/arena/`](examples/arena/) web app (`NodePort 30080`), and 24-shard / 16-parallel Indexed Jobs (`17,984` primes distributed across all 4 Macs) all passed.
-- **Next milestones:** join the prepared bare-metal GPU side agent `ronin-1` into K3s and verify `nvidia.com/gpu: 1`, plus verify reboot recovery & encrypted off-host SQLite backup.
+- **Side GPU agent `ronin-1` is live in K3s** (`v1.37.4+k3s1`, taint `maclab.power=grid:NoSchedule`): Debian 13 + NVIDIA open driver `620.70.10` + Container Toolkit `1.20.3`, Xfce/X11 screen lock/blank/sleep disabled, `nvidia.com/gpu: 1` allocatable, and the `nvidia-smi` smoke Job passed.
+- **Next milestones:** test small-LLM inference with `examples/gpu/ollama.yaml`, set the `ronin-1` router DHCP reservation, and verify reboot recovery & encrypted off-host SQLite backup.
 
 ## Fleet
 
@@ -16,7 +17,7 @@ Running a K3s Kubernetes cluster (plus native macOS SSH/video batch jobs) across
 | [`dragon-warrior-2`](inventory/dragon-warrior-2.json) | MacBookPro15,1 | i9-9880H (8c/16t) | 15.8.4 | 16 GiB | 401 GiB | **K3s agent** (`worker`) — **Live, wired 1G** (14 vCPU, 10 GiB, 200 GiB) |
 | [`dragon-warrior-3`](inventory/dragon-warrior-3.json) | MacBookPro11,3 | i7-4850HQ (4c/8t) | 11.7.11 | 16 GiB | 424 GiB | **K3s agent** (`worker`) — **Live, wired 1G** (6 vCPU, 12 GiB, 300 GiB) |
 | [`dragon-warrior-4`](inventory/dragon-warrior-4.json) | MacBookPro11,3 | i7-4870HQ (4c/8t) | 11.7.11 | 16 GiB | 198 GiB | **K3s agent** (`worker`) — **Live, wired 1G** (6 vCPU, 12 GiB, 150 GiB) |
-| `ronin-1` *(side GPU agent)* | Desktop PC (bare-metal) | i7-9700K (8c/8t) + RTX 2060 Super 8 GB | — | 32 GiB | — | **K3s GPU agent** (`pool=gpu`, `power=grid:NoSchedule`) — Debian 13 + NVIDIA `620.70.10` + Toolkit `1.20.3` ready, join pending ([Setup guide](docs/06-gpu-side-agent.md)) |
+| `ronin-1` *(side GPU agent)* | Desktop PC (bare-metal) | i7-9700K (8c/8t) + RTX 2060 Super 8 GB | — | 32 GiB | — | **K3s GPU agent** (`pool=gpu`, `power=grid:NoSchedule`) — **Live**, Debian 13 + NVIDIA `620.70.10` + Toolkit `1.20.3`, `nvidia.com/gpu: 1` ([Setup guide](docs/06-gpu-side-agent.md)) |
 
 The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
 
