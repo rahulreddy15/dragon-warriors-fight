@@ -1,16 +1,17 @@
 # Tasks & Status
 
-Updated 25 December 2026 · [README](README.md) · [K3s install guide](docs/03-k3s.md)
+Updated 30 December 2026 · [README](README.md) · [K3s install guide](docs/03-k3s.md)
 
 ## Where we are
 
-- **3-node K3s cluster (`v1.37.4+k3s1`, 24 vCPUs / 34 GiB RAM)** is live over bridged Wi-Fi on Debian 13 (Trixie) amd64 UTM guests:
-  - `dragon-warrior-1` (control-plane, 12 vCPU, 10 GiB RAM, 64 GiB SSD) — `Ready`
-  - `dragon-warrior-3` (`maclab.pool=worker`, 6 vCPU, 12 GiB RAM, 64 GiB SSD) — `Ready`
-  - `dragon-warrior-4` (`maclab.pool=worker`, 6 vCPU, 12 GiB RAM, 64 GiB SSD) — `Ready`
-- All three active Macs are tuned as dedicated cluster hosts (AC `sleep 0`, `disksleep 0`, `powernap 0`, `standby 0`, `autopoweroff 0`, `womp 1`, UTM App Nap disabled), with verified Python 3.14.11 and passwordless SSH from the M5 Pro.
-- Verified end-to-end: live [`scripts/check-server.py`](scripts/check-server.py), restricted `lab-api` submission + systemd token renewal, `kubectl top nodes` metrics across all 3 nodes, cross-node VXLAN (`examples/network.py`), live 3-node [`examples/arena/`](examples/arena/) web app (`NodePort 30080`), shareable Wi-Fi guest kubeconfig (`./scripts/make-guest-kubeconfig.sh`), and a 24-shard / 12-parallel Indexed Job split evenly (`8/8/8`) across all 3 Macs (`17,984` primes).
-- **Remaining:** router DHCP reservations for the 3 VM MAC addresses, reboot/recovery rehearsal + encrypted off-host SQLite backup, and optionally bringing `dragon-warrior-2` online.
+- **4-node wired Gigabit K3s cluster (`v1.37.4+k3s1`, 40 vCPUs · 44 GiB RAM · 1,150 GiB thin SSD)** is live over pure Layer-2 USB Gigabit Ethernet on a managed TP-Link JetStream TL-SG2210P switch (Wi-Fi off on all four Macs, router DHCP reservations locked):
+  - `dragon-warrior-1` (control-plane, 14 vCPU, 10 GiB RAM, 500 GiB SSD) — `Ready`
+  - `dragon-warrior-2` (`maclab.pool=worker`, 14 vCPU, 10 GiB RAM, 200 GiB SSD) — `Ready`
+  - `dragon-warrior-3` (`maclab.pool=worker`, 6 vCPU, 12 GiB RAM, 300 GiB SSD) — `Ready`
+  - `dragon-warrior-4` (`maclab.pool=worker`, 6 vCPU, 12 GiB RAM, 150 GiB SSD) — `Ready`
+- All four Macs are tuned as dedicated cluster hosts (AC `sleep 0`, `disksleep 0`, `powernap 0`, `standby 0`, `autopoweroff 0`, `womp 1`, UTM App Nap disabled), with verified Python 3.14.11 and passwordless SSH from the M5 Pro.
+- Verified end-to-end: line-rate `945 Mbps` VM-to-VM Gigabit `iperf3` between `dragon-warrior-1` and `dragon-warrior-2`, live [`scripts/check-server.py`](scripts/check-server.py), restricted `lab-api` submission + systemd token renewal, `kubectl top nodes` metrics across all 4 nodes, cross-node VXLAN (`examples/network.py` across all 3 workers), live 4-node [`examples/arena/`](examples/arena/) web app (`NodePort 30080`), shareable Wi-Fi guest kubeconfig (`./scripts/make-guest-kubeconfig.sh`), and a 24-shard / 16-parallel Indexed Job across all 4 Macs (`17,984` primes).
+- **Remaining:** reboot/recovery rehearsal + encrypted off-host SQLite backup, worker loss/drain runbook, and bringing bare-metal GPU side agent `ronin-1` online once its SSD is replaced.
 
 ## Completed
 
@@ -34,14 +35,14 @@ Updated 25 December 2026 · [README](README.md) · [K3s install guide](docs/03-k
 - [x] **W1** Install [UTM 4.7.5 build 118](https://github.com/utmapp/UTM/releases/tag/v4.7.5) on Big Sur (`dragon-warrior-3`), boot Debian 13 `vm-dragon-warrior-3` (4 vCPUs, 8 GiB RAM, 64 GiB SSD), verify bridged Wi-Fi, 1500-byte MTU, and TCP 6443 to Dragon 1.
 - [x] **W2** Join `dragon-warrior-3` (`v1.37.4+k3s1`) using [`k3s/config/agent.yaml`](k3s/config/agent.yaml). Verify `Ready`, metrics, `--pool worker` placement, and [cross-node VXLAN test](docs/02-network.md#cross-node-test) (`examples/network.py`).
 - [x] **W3** Repeat W1–W2 for `dragon-warrior-4` (`vm-dragon-warrior-4`, 2 vCPUs, 6 GiB RAM, 64 GiB SSD). Confirm 12-shard `--pool worker` Job distributes across both i7 agents and returns 17,984 primes.
-- [ ] **W4** Bring `dragon-warrior-2` online and decide whether it stays native-only or joins as a third K3s agent (`vm-dragon-warrior-2`).
-- [ ] **W5 (Batch after W4)** Lock router DHCP reservations for all Dragon Warrior VMs (and physical hosts if desired) at once using the local gitignored list in `private/dhcp-reservations.txt`, then verify clean rejoin after guest restarts.
+- [x] **W4** Brought `dragon-warrior-2` online on wired USB-C Gigabit Ethernet (`vm-dragon-warrior-2`, 14 vCPUs, 10 GiB RAM, 200 GiB SSD) and joined it into K3s `v1.37.4+k3s1` (`maclab.pool=worker`).
+- [x] **W5** Migrated all four Dragon Warriors onto the managed TP-Link JetStream TL-SG2210P Gigabit switch (Wi-Fi off, pure L2 USB Ethernet bridges), locked router DHCP reservations (`private/dhcp-reservations.txt`), and verified `945 Mbps` line-rate VM-to-VM `iperf3` plus cross-node VXLAN across all 4 nodes.
 
 ## Phase 3: Real workloads & operations
 
-- [x] **O1** Scaled VMs to dedicated-host allocations (24 vCPUs / 34 GiB RAM across DW1/DW3/DW4), disabled UTM App Nap & AC powernap/standby, and raised `maclab` ResourceQuota to 20 CPU / 24 GiB requests (60 pods).
+- [x] **O1** Scaled all 4 VMs to dedicated-host allocations (40 vCPUs · 44 GiB RAM · 1,150 GiB thin SSD across DW1–DW4), disabled UTM App Nap & AC powernap/standby, and raised `maclab` ResourceQuota to 20 CPU / 24 GiB requests (60 pods).
 - [ ] **O2** Test worker loss / recovery and document routine health checks, cordon/drain, and upgrades.
-- [x] **O3** Deployed live 3-node private web service ([`examples/arena/`](examples/arena/), `NodePort 30080`) with health probes and 1 pod per Mac. *(Recurring CronJob still optional.)*
+- [x] **O3** Deployed live 4-node private web service ([`examples/arena/`](examples/arena/), `NodePort 30080`) with health probes and 1 pod per Mac. *(Recurring CronJob still optional.)*
 - [ ] **O4** Compare native `avconvert` vs Debian/container `ffmpeg` (`examples/encode.py`) on real clips before committing to a media workflow.
 
 ## Phase 4: Side GPU agent (`ronin-1` — i7-9700K, 32 GiB RAM, RTX 2060 Super)

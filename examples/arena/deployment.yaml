@@ -4,7 +4,7 @@ metadata:
   name: arena
   namespace: dragon-arena
 spec:
-  replicas: 3
+  replicas: 4
   selector:
     matchLabels:
       app: arena

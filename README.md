@@ -4,18 +4,18 @@ Running a K3s Kubernetes cluster (plus native macOS SSH/video batch jobs) across
 
 **Current status** · See [TASKS.md](TASKS.md) for the live checklist.
 
-- **3-node K3s cluster (`v1.37.4+k3s1`) is live** across `dragon-warrior-1` (control-plane), `dragon-warrior-3` (worker), and `dragon-warrior-4` (worker) on Debian 13 amd64 UTM guests over bridged Wi-Fi.
-- Single-server acceptance ([`scripts/check-server.py`](scripts/check-server.py)), restricted `lab-api` submission + token renewal, cross-node VXLAN (`examples/network.py`), node metrics (`kubectl top nodes`), and multi-node `--pool worker` Indexed Jobs (`17,984` primes across both i7 workers) all passed.
-- **Next milestones:** reserve guest DHCP leases on the router, verify reboot recovery & off-host SQLite backup, and optionally bring `dragon-warrior-2` online.
+- **4-node wired Gigabit K3s cluster (`v1.37.4+k3s1`, 40 vCPUs · 44 GiB RAM · 1,150 GiB thin SSD) is live** across `dragon-warrior-1` (control-plane) and `dragon-warrior-2` / `dragon-warrior-3` / `dragon-warrior-4` (`worker` pool) on Debian 13 amd64 UTM guests bridged directly to USB Gigabit Ethernet over a managed TP-Link TL-SG2210P switch (`945 Mbps` line-rate VM-to-VM between the two i9 Macs, router DHCP reservations locked).
+- Single-server acceptance ([`scripts/check-server.py`](scripts/check-server.py)), restricted `lab-api` submission + token renewal, cross-node VXLAN (`examples/network.py` across all 3 workers), node metrics (`kubectl top nodes` on all 4 nodes), live 4-node [`examples/arena/`](examples/arena/) web app (`NodePort 30080`), and 24-shard / 16-parallel Indexed Jobs (`17,984` primes distributed across all 4 Macs) all passed.
+- **Next milestones:** verify reboot recovery & encrypted off-host SQLite backup, and bring bare-metal GPU side agent `ronin-1` online once its SSD is replaced.
 
 ## Fleet
 
 | Node | Model | CPU | macOS | RAM | Free SSD | Debian 13 VM role & status |
 |---|---|---|---|---:|---:|---|
-| [`dragon-warrior-1`](inventory/dragon-warrior-1.json) | MacBookPro16,1 | i9-9880H (8c/16t) | 26.7.5 | 16 GiB | 736 GiB | **K3s server** (SQLite) — **Live** (12 vCPU, 10 GiB, 64 GiB) |
-| [`dragon-warrior-2`](inventory/dragon-warrior-2.json) | MacBookPro15,1 | i9-9880H (8c/16t) | 15.8.4 | 16 GiB | 410 GiB | Optional K3s agent / native worker — Pending |
-| [`dragon-warrior-3`](inventory/dragon-warrior-3.json) | MacBookPro11,3 | i7-4850HQ (4c/8t) | 11.7.11 | 16 GiB | 429 GiB | **K3s agent** (`worker`) — **Live** (6 vCPU, 12 GiB, 64 GiB) |
-| [`dragon-warrior-4`](inventory/dragon-warrior-4.json) | MacBookPro11,3 | i7-4870HQ (4c/8t) | 11.7.11 | 16 GiB | 200 GiB | **K3s agent** (`worker`) — **Live** (6 vCPU, 12 GiB, 64 GiB) |
+| [`dragon-warrior-1`](inventory/dragon-warrior-1.json) | MacBookPro16,1 | i9-9880H (8c/16t) | 26.7.5 | 16 GiB | 726 GiB | **K3s server** (SQLite) — **Live, wired 1G** (14 vCPU, 10 GiB, 500 GiB) |
+| [`dragon-warrior-2`](inventory/dragon-warrior-2.json) | MacBookPro15,1 | i9-9880H (8c/16t) | 15.8.4 | 16 GiB | 401 GiB | **K3s agent** (`worker`) — **Live, wired 1G** (14 vCPU, 10 GiB, 200 GiB) |
+| [`dragon-warrior-3`](inventory/dragon-warrior-3.json) | MacBookPro11,3 | i7-4850HQ (4c/8t) | 11.7.11 | 16 GiB | 424 GiB | **K3s agent** (`worker`) — **Live, wired 1G** (6 vCPU, 12 GiB, 300 GiB) |
+| [`dragon-warrior-4`](inventory/dragon-warrior-4.json) | MacBookPro11,3 | i7-4870HQ (4c/8t) | 11.7.11 | 16 GiB | 198 GiB | **K3s agent** (`worker`) — **Live, wired 1G** (6 vCPU, 12 GiB, 150 GiB) |
 | `ronin-1` *(side GPU agent)* | Desktop PC (bare-metal) | i7-9700K (8c/8t) + RTX 2060 Super 8 GB | Debian 13 | 32 GiB | — | **K3s GPU agent** (`pool=gpu`, `power=grid:NoSchedule`) — [Setup guide](docs/06-gpu-side-agent.md) |
 
 The **M5 Pro** (macOS/Linux controller) stays outside the cluster.
