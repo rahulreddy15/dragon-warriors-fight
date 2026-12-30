@@ -1,0 +1,100 @@
+# One-shot promptfoo evaluation of qwen3.5:9b (max effort) against Ollama.
+# Runs as a Kubernetes Job on ronin-1 (maclab.pool=gpu, tolerating the grid taint)
+# and calls Ollama over the in-cluster Service.
+# Apply after ollama.yaml exists: kubectl apply -k examples/gpu/qwen-eval
+# Rerun: kubectl -n dragon-ai delete job qwen-prompt-eval --ignore-not-found && kubectl apply -k examples/gpu/qwen-eval
+# Results: kubectl -n dragon-ai logs job/qwen-prompt-eval
+# Failed assertions are reported in the logs but do not fail the Job; real errors
+# (network, promptfoo crash) still exit non-zero.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: qwen-prompt-eval
+  namespace: dragon-ai
+  labels:
+    app: qwen-prompt-eval
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 1200
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: qwen-prompt-eval
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+        maclab.pool: gpu
+      tolerations:
+        - key: maclab.power
+          value: grid
+          operator: Equal
+          effect: NoSchedule
+      containers:
+        - name: promptfoo
+          image: docker.io/library/node:24-bookworm-slim
+          imagePullPolicy: IfNotPresent
+          workingDir: /eval
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              echo "node: $(node --version) / npm: $(npm --version)"
+              export PROMPTFOO_DISABLE_TELEMETRY=1
+              export PROMPTFOO_DISABLE_UPDATE=1
+              export npm_config_cache=/tmp/npm-cache
+              npx --yes promptfoo@0.128.0 eval \
+                -c /eval/promptfooconfig.yaml \
+                --output /tmp/result.json \
+                --no-progress-bar
+              node - <<'NODE'
+              const fs = require('fs');
+              const data = JSON.parse(fs.readFileSync('/tmp/result.json', 'utf8'));
+              const summary = data.results ?? {};
+              const results = summary.results ?? [];
+              const stats = summary.stats ?? {};
+              console.log('\n=== QWEN PROMPT EVAL SUMMARY ===');
+              console.log(JSON.stringify({timestamp: summary.timestamp, stats}, null, 2));
+              let totalMs = 0;
+              let totalCompletion = 0;
+              for (const r of results) {
+                const raw = r.response?.output;
+                const out = typeof raw === 'string' ? raw : JSON.stringify(raw ?? '');
+                const usage = r.response?.tokenUsage ?? r.tokenUsage ?? null;
+                const latency = Number(r.latencyMs) || 0;
+                totalMs += latency;
+                totalCompletion += Number(usage?.completion ?? 0);
+                const desc = r.testCase?.description || `test-${r.testIdx}`;
+                console.log(`\n--- [${r.success ? 'PASS' : 'FAIL'}] ${desc} ---`);
+                console.log(`latency_ms=${Math.round(latency)} tokens=${JSON.stringify(usage)}`);
+                console.log(out);
+                if (!r.success) {
+                  console.log(`reason=${r.gradingResult?.reason || r.error || 'unknown'}`);
+                }
+              }
+              const passed = results.filter((r) => r.success).length;
+              console.log(`\nTOTAL tests=${results.length} passed=${passed} generation_ms=${Math.round(totalMs)} completion_tokens=${totalCompletion}`);
+              NODE
+          env:
+            - name: OLLAMA_BASE_URL
+              value: "http://ollama.dragon-ai.svc.cluster.local:11434"
+            - name: PROMPTFOO_FAILED_TEST_EXIT_CODE
+              value: "0"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: eval-config
+              mountPath: /eval
+              readOnly: true
+      volumes:
+        - name: eval-config
+          configMap:
+            name: qwen-eval-config

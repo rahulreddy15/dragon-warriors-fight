@@ -1,6 +1,9 @@
-# Small-model inference on the RTX 2060 Super (8 GB VRAM), suited to 3B-7B Q4 models
-# such as qwen2.5-coder:7b, llama3.2:3b, gemma2:2b and nomic-embed-text.
-# Pull a model: kubectl -n dragon-ai exec deploy/ollama -- ollama pull llama3.2:3b
+# Local LLM serving on the RTX 2060 Super (8 GB VRAM), tuned for qwen3.5:9b Q4_K_M
+# (~5.6 GB) with the largest context that stays 100% in VRAM on 8 GB: 32768 tokens.
+# Larger context windows (40960+) spill layers to CPU and slow generation down.
+# Flash attention + q8_0 KV cache keep 32K on GPU; single runner/loaded model keeps
+# all VRAM available to one request. Use API `think: "max"` for maximum effort.
+# Pull a model: kubectl -n dragon-ai exec deploy/ollama -- ollama pull qwen3.5:9b
 # LAN access: http://<ronin-1-ip>:30434 (no authentication; trusted networks only).
 apiVersion: v1
 kind: Namespace
@@ -59,7 +62,17 @@ spec:
             - name: OLLAMA_HOST
               value: "0.0.0.0:11434"
             - name: OLLAMA_KEEP_ALIVE
-              value: "5m"
+              value: "-1"
+            - name: OLLAMA_FLASH_ATTENTION
+              value: "1"
+            - name: OLLAMA_KV_CACHE_TYPE
+              value: "q8_0"
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
+            - name: OLLAMA_MAX_LOADED_MODELS
+              value: "1"
+            - name: OLLAMA_CONTEXT_LENGTH
+              value: "32768"
           readinessProbe:
             httpGet:
               path: /

@@ -1,0 +1,66 @@
+# Open-source prompt suite adapted from promptfoo examples (getting-started,
+# simple-test, eval-summarization) to run against the local qwen3.5:9b on ronin-1.
+description: qwen3.5:9b max-effort prompt eval (promptfoo examples)
+prompts:
+  - "{{instruction}}"
+providers:
+  - id: ollama:chat:qwen3.5:9b
+    config:
+      think: max
+      keep_alive: -1
+      num_ctx: 32768
+      num_predict: 2048
+      showThinking: false
+tests:
+  - description: French translation (promptfoo getting-started)
+    vars:
+      instruction: "Convert the following English text to French: Hello world"
+    assert:
+      - type: icontains
+        value: bonjour
+  - description: Spanish translation (promptfoo getting-started)
+    vars:
+      instruction: "Convert the following English text to Spanish: Where is the library?"
+    assert:
+      - type: icontains
+        value: biblioteca
+  - description: Pirate rephrase (promptfoo simple-test)
+    vars:
+      instruction: "Rephrase this from English to Pirate: Hello world"
+    assert:
+      - type: javascript
+        value: output.toLowerCase().includes('ahoy')
+  - description: JSON output (promptfoo simple-test)
+    vars:
+      instruction: "Output the story of your life in JSON"
+    assert:
+      - type: javascript
+        value: |
+          (() => { try { const s = output.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''); JSON.parse(s); return true; } catch { return false; } })()
+  - description: Concise summarization (promptfoo eval-summarization)
+    vars:
+      instruction: |
+        Summarize this article concisely: The James Webb Space Telescope has captured new images of a distant galaxy forming shortly after the Big Bang. Astronomers say the observations reveal clumpy star formation in the early universe, offering clues about how the first galaxies assembled. The team plans follow-up spectroscopy to measure the galaxy's distance and chemical composition.
+    assert:
+      - type: not-contains
+        value: AI language model
+      - type: javascript
+        value: output.length > 40 && output.length < 1000
+  - description: Arithmetic (max-effort reasoning)
+    vars:
+      instruction: "What is 17 * 23? Answer with only the number."
+    assert:
+      - type: contains
+        value: "391"
+  - description: Exact instruction following
+    vars:
+      instruction: "Reply with exactly the word: OK"
+    assert:
+      - type: icontains
+        value: "ok"
+  - description: Code generation
+    vars:
+      instruction: "Write a Python function named add that takes two numbers and returns their sum. Reply with code only."
+    assert:
+      - type: contains
+        value: "def add"

@@ -207,22 +207,52 @@ kubectl -n dragon-ai logs job/gpu-smoke-test
 
 ### 2. Local LLM server (**Ollama** on `NodePort 30434`)
 
-With 8 GB VRAM on the RTX 2060 Super, quantized 3B–7B models (`qwen2.5-coder:7b`, `llama3.2:3b`, `gemma2:2b`, `nomic-embed-text`) run completely in GPU VRAM at 50–100+ tokens/sec:
+[`examples/gpu/ollama.yaml`](../examples/gpu/ollama.yaml) is tuned for `qwen3.5:9b` Q4_K_M (~5.6 GB), the largest context that stays **100% in 8 GB VRAM** with flash attention and an `q8_0` KV cache: **32768 tokens**. It keeps one runner/model loaded (`OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_KEEP_ALIVE=-1`) and sets `OLLAMA_CONTEXT_LENGTH=32768`; larger contexts (40960+) spill layers to CPU. Use API `think: "max"` (or `reasoning_effort: "max"` on the OpenAI-compatible endpoint) for maximum reasoning effort.
 
 ```sh
 kubectl apply -f examples/gpu/ollama.yaml
 kubectl -n dragon-ai rollout status deployment/ollama --timeout=300s
 
-# Pull and chat with a small model right from your M5 Pro over Wi-Fi:
-curl http://<RONIN_1_IP>:30434/api/pull -d '{"name": "llama3.2:3b"}'
-curl http://<RONIN_1_IP>:30434/api/generate -d '{"model": "llama3.2:3b", "prompt": "Explain Kubernetes taints in two sentences.", "stream": false}'
+# Pull and chat with qwen3.5:9b right from your M5 Pro over Wi-Fi:
+curl http://<RONIN_1_IP>:30434/api/pull -d '{"name": "qwen3.5:9b"}'
+curl http://<RONIN_1_IP>:30434/api/generate -d '{"model": "qwen3.5:9b", "prompt": "Explain Kubernetes taints in two sentences.", "think": "max", "stream": false}'
 ```
 
-*(If you have the `ollama` CLI installed on your M5 Pro, just run `OLLAMA_HOST=http://<RONIN_1_IP>:30434 ollama run qwen2.5-coder:7b`!)*
+*(If you have the `ollama` CLI installed on your M5 Pro, run `OLLAMA_HOST=http://<RONIN_1_IP>:30434 ollama run qwen3.5:9b`.)* The OpenAI-compatible API is at `http://<RONIN_1_IP>:30434/v1` (no authentication; trusted LAN only).
+
+### 3. Plug-and-play LAN chat UI (**Open WebUI** on `NodePort 30435`)
+
+[`examples/gpu/open-webui/`](../examples/gpu/open-webui/) deploys the upstream open-source **Open WebUI** (`ghcr.io/open-webui/open-webui:v0.14.3-slim`) on `ronin-1` next to Ollama, with a 5 GiB local-path PVC for chat history:
+
+- Connects to the in-cluster Ollama Service (`ollama.dragon-ai.svc.cluster.local:11434`).
+- Preselects `qwen3.5:9b` and passes `num_ctx: 32768`, `think: "max"`, `keep_alive: -1` by default (`DEFAULT_MODEL_PARAMS`).
+- Runs with `WEBUI_AUTH=false` on the trusted LAN (no signup/login), `OFFLINE_MODE=true` (no telemetry/update checks), and disables background title/tag/follow-up/autocomplete LLM calls so the single GPU runner serves the active chat only.
+
+```sh
+kubectl apply -k examples/gpu/open-webui
+kubectl -n dragon-ai rollout status deployment/open-webui --timeout=300s
+```
+
+Open `http://<RONIN_1_IP>:30435` in a browser. It shares the same Ollama API (`NodePort 30434`) and model profile; no custom UI code is maintained in this repo.
+
+### 4. Open-source prompt evaluation (**promptfoo** Job)
+
+[`examples/gpu/qwen-eval/`](../examples/gpu/qwen-eval/) runs an 8-test suite derived from promptfoo's own examples (translation, JSON, summarization, arithmetic, instruction following, code) against `qwen3.5:9b` with `think: max` and `num_ctx: 32768`. It executes in a Kubernetes Job on `ronin-1` using Node 24 and `npx promptfoo@0.128.0` (in an isolated pod, so local Node 22 is not a constraint). Failed assertions are reported in the logs without failing the Job; real errors still fail it.
+
+```sh
+kubectl -n dragon-ai delete job qwen-prompt-eval --ignore-not-found
+kubectl apply -k examples/gpu/qwen-eval
+kubectl -n dragon-ai wait --for=condition=complete job/qwen-prompt-eval --timeout=900s
+kubectl -n dragon-ai logs job/qwen-prompt-eval
+```
+
+Live result: **7/8 assertions passed** (87.5%; 7,260 tokens, 2m10s, Job `Complete`). The single failure is the promptfoo "pirate rephrase" test expecting the word `ahoy`. Open WebUI is verified at `http://<RONIN_1_IP>:30435` (`/health` returns `{"status":true}`); its single-user mode auto-signs in on first browser visit, lists `qwen3.5:9b`, and forwarding a chat through Open WebUI kept Ollama at 32768 context / 100% GPU (`ollama ps`).
 
 ### Tear down GPU workloads cleanly anytime
 
 ```sh
+kubectl delete -k examples/gpu/qwen-eval
+kubectl delete -k examples/gpu/open-webui
 kubectl delete -f examples/gpu/ollama.yaml
 kubectl delete -f examples/gpu/nvidia-smi-job.yaml
 ```

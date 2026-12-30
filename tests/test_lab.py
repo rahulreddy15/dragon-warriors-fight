@@ -232,6 +232,61 @@ class LabTests(unittest.TestCase):
             self.assertEqual(pod["runtimeClassName"], "nvidia")
             self.assertEqual(pod["nodeSelector"]["maclab.pool"], "gpu")
             self.assertEqual(pod["containers"][0]["resources"]["limits"]["nvidia.com/gpu"], 1)
+        ollama_docs = list(yaml.safe_load_all((ROOT / "examples" / "gpu" / "ollama.yaml").read_text(encoding="utf8")))
+        ollama_deploy = next(x for x in ollama_docs if x["kind"] == "Deployment")
+        ollama_env = {
+            item["name"]: item.get("value")
+            for item in ollama_deploy["spec"]["template"]["spec"]["containers"][0]["env"]
+        }
+        self.assertEqual(ollama_env["OLLAMA_CONTEXT_LENGTH"], "32768")
+        self.assertEqual(ollama_env["OLLAMA_KV_CACHE_TYPE"], "q8_0")
+        self.assertEqual(ollama_env["OLLAMA_FLASH_ATTENTION"], "1")
+        self.assertEqual(ollama_env["OLLAMA_NUM_PARALLEL"], "1")
+        self.assertEqual(ollama_env["OLLAMA_KEEP_ALIVE"], "-1")
+        ui_dir = ROOT / "examples" / "gpu" / "open-webui"
+        ui_kustom = yaml.safe_load((ui_dir / "kustomization.yaml").read_text(encoding="utf8"))
+        for fname in ui_kustom["resources"]:
+            self.assertTrue((ui_dir / fname).is_file(), fname)
+        ui_docs = []
+        for fname in ui_kustom["resources"]:
+            ui_docs.extend(x for x in yaml.safe_load_all((ui_dir / fname).read_text(encoding="utf8")) if x)
+        ui_deploy = next(x for x in ui_docs if x["kind"] == "Deployment")
+        ui_pod = ui_deploy["spec"]["template"]["spec"]
+        self.assertEqual(ui_pod["nodeSelector"]["maclab.pool"], "gpu")
+        self.assertIn("maclab.power", ui_pod["tolerations"][0]["key"])
+        self.assertFalse(ui_pod["automountServiceAccountToken"])
+        ui_container = ui_pod["containers"][0]
+        self.assertTrue(ui_container["image"].startswith("ghcr.io/open-webui/open-webui:v0.14.3"))
+        ui_env = {item["name"]: item.get("value") for item in ui_container["env"]}
+        self.assertEqual(ui_env["OLLAMA_BASE_URL"], "http://ollama.dragon-ai.svc.cluster.local:11434")
+        self.assertEqual(ui_env["WEBUI_AUTH"], "false")
+        self.assertEqual(ui_env["DEFAULT_MODELS"], "qwen3.5:9b")
+        model_params = json.loads(ui_env["DEFAULT_MODEL_PARAMS"])
+        self.assertEqual(model_params["num_ctx"], 32768)
+        self.assertEqual(model_params["think"], "max")
+        self.assertTrue(any(m["mountPath"] == "/app/backend/data" for m in ui_container["volumeMounts"]))
+        ui_svc = next(x for x in ui_docs if x["kind"] == "Service")
+        self.assertEqual(ui_svc["spec"]["ports"][0]["nodePort"], 30435)
+        self.assertEqual(next(x for x in ui_docs if x["kind"] == "PersistentVolumeClaim")["spec"]["storageClassName"], "local-path")
+        eval_dir = ROOT / "examples" / "gpu" / "qwen-eval"
+        eval_kustom = yaml.safe_load((eval_dir / "kustomization.yaml").read_text(encoding="utf8"))
+        for fname in eval_kustom["resources"]:
+            self.assertTrue((eval_dir / fname).is_file(), fname)
+        for fname in eval_kustom["configMapGenerator"][0]["files"]:
+            self.assertTrue((eval_dir / fname).is_file(), fname)
+        eval_job = yaml.safe_load((eval_dir / "job.yaml").read_text(encoding="utf8"))
+        eval_pod = eval_job["spec"]["template"]["spec"]
+        self.assertEqual(eval_pod["nodeSelector"]["maclab.pool"], "gpu")
+        self.assertIn("maclab.power", eval_pod["tolerations"][0]["key"])
+        self.assertFalse(eval_pod["automountServiceAccountToken"])
+        eval_env = {item["name"]: item.get("value") for item in eval_pod["containers"][0]["env"]}
+        self.assertIn("ollama.dragon-ai.svc.cluster.local", eval_env["OLLAMA_BASE_URL"])
+        self.assertEqual(eval_env["PROMPTFOO_FAILED_TEST_EXIT_CODE"], "0")
+        eval_config = yaml.safe_load((eval_dir / "promptfooconfig.yaml").read_text(encoding="utf8"))
+        provider = eval_config["providers"][0]
+        self.assertEqual(provider["id"], "ollama:chat:qwen3.5:9b")
+        self.assertEqual(provider["config"]["think"], "max")
+        self.assertEqual(provider["config"]["num_ctx"], 32768)
 
     @unittest.skipUnless(shutil.which("bash"), "Shell syntax checks require bash")
     def test_shell_scripts_syntax(self):

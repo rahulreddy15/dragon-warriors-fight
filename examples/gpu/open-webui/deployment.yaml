@@ -1,0 +1,115 @@
+# Plug-and-play LAN chat UI for qwen3.5:9b, running on ronin-1 next to Ollama.
+# Open WebUI (open source, pinned slim image) talks to the in-cluster Ollama Service.
+# Apply after ollama.yaml exists: kubectl apply -k examples/gpu/open-webui
+# LAN access: http://<ronin-1-ip>:30435 (no authentication; trusted networks only).
+# Defaults enforce the tuned model profile: qwen3.5:9b, 32768 context, max thinking.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-webui
+  namespace: dragon-ai
+  labels:
+    app: open-webui
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: open-webui
+  template:
+    metadata:
+      labels:
+        app: open-webui
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+        maclab.pool: gpu
+      tolerations:
+        - key: maclab.power
+          value: grid
+          operator: Equal
+          effect: NoSchedule
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: open-webui
+          image: ghcr.io/open-webui/open-webui:v0.14.3-slim
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: OLLAMA_BASE_URL
+              value: "http://ollama.dragon-ai.svc.cluster.local:11434"
+            - name: WEBUI_AUTH
+              value: "false"
+            - name: DEFAULT_MODELS
+              value: "qwen3.5:9b"
+            - name: DEFAULT_MODEL_PARAMS
+              value: '{"num_ctx":32768,"think":"max","keep_alive":-1}'
+            # One GPU runner: avoid background LLM calls competing with the chat.
+            - name: ENABLE_TITLE_GENERATION
+              value: "false"
+            - name: ENABLE_TAGS_GENERATION
+              value: "false"
+            - name: ENABLE_FOLLOW_UP_GENERATION
+              value: "false"
+            - name: ENABLE_AUTOCOMPLETE_GENERATION
+              value: "false"
+            - name: ENABLE_SEARCH_QUERY_GENERATION
+              value: "false"
+            - name: ENABLE_RETRIEVAL_QUERY_GENERATION
+              value: "false"
+            # Local-only, private homelab instance.
+            - name: OFFLINE_MODE
+              value: "true"
+            - name: ENABLE_VERSION_UPDATE_CHECK
+              value: "false"
+            - name: ENABLE_OPENAI_API
+              value: "false"
+            - name: ENABLE_COMMUNITY_SHARING
+              value: "false"
+            - name: SCARF_NO_ANALYTICS
+              value: "true"
+            - name: DO_NOT_TRACK
+              value: "true"
+            - name: ANONYMIZED_TELEMETRY
+              value: "false"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /app/backend/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: open-webui-data
