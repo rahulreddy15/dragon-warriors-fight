@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Install the NVIDIA open kernel driver and NVIDIA Container Toolkit on a
-# ronin-* Debian 13 machine. Safe to run again.
+# ronin-* Debian 13 machine (x86_64). Safe to run again.
 # On the machine:    sudo bash scripts/ronin-gpu-setup.sh
 # From the M5 Pro:   ssh ronin-1 'sudo bash -s' < scripts/ronin-gpu-setup.sh
 set -euo pipefail
 
-KEYRING="/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg"
+CUDA_REPO_URL="https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64"
+CUDA_KEYRING_DEB="${CUDA_REPO_URL}/cuda-keyring_1.1-1_all.deb"
+TOOLKIT_KEYRING="/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg"
 TOOLKIT_LIST="/etc/apt/sources.list.d/nvidia-container-toolkit.list"
 SECURE_BOOT=0
 
@@ -22,93 +24,44 @@ The DKMS-built NVIDIA module will be refused by the kernel unless you either:
   * enroll the DKMS signing key: sudo mokutil --import /var/lib/dkms/mok.pub
     then reboot and finish the MOK enrollment on the machine's own screen.
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
 EOF
 }
 
-# Replace $1 with the content of $2 if it differs, keeping a first-time backup
-# outside sources.list.d (apt complains about unknown extensions there).
-apply_change() {
-  local file="$1" new="$2" backup
-  backup="/etc/apt/$(basename "$file").bak-pre-nvidia"
-  if ! cmp -s "$file" "$new"; then
-    [[ -e "$backup" ]] || cp -p "$file" "$backup"
-    cat "$new" >"$file"
-    echo "Updated $file (backup: $backup)"
-  fi
-  rm -f "$new"
-}
-
-enable_components() {
-  step "Enabling contrib, non-free and non-free-firmware"
-  local tmp deb822=/etc/apt/sources.list.d/debian.sources classic=/etc/apt/sources.list
-
-  if [[ -f "$deb822" ]]; then
-    tmp="$(mktemp)"
-    awk '
-      function has(word,   i) { for (i = 2; i <= NF; i++) if ($i == word) return 1; return 0 }
-      /^Components:/ && has("main") {
-        n = split("contrib non-free non-free-firmware", want, " ")
-        for (j = 1; j <= n; j++) if (!has(want[j])) $0 = $0 " " want[j]
-      }
-      { print }
-    ' "$deb822" >"$tmp"
-    apply_change "$deb822" "$tmp"
-  fi
-
-  if [[ -f "$classic" ]]; then
-    tmp="$(mktemp)"
-    awk '
-      ($1 == "deb" || $1 == "deb-src") {
-        line = $0; comment = ""
-        p = index(line, "#")
-        if (p) { comment = " " substr(line, p); line = substr(line, 1, p - 1); sub(/[ \t]+$/, "", line) }
-        n = split(line, f, " ")
-        i = 2
-        if (f[i] ~ /^\[/) { while (i < n && f[i] !~ /\]$/) i++; i++ }
-        if (f[i] ~ /\/debian/ && f[i + 1] ~ /^(trixie|stable)/) {
-          split("", have)
-          for (j = i + 2; j <= n; j++) have[f[j]] = 1
-          if ("main" in have) {
-            m = split("contrib non-free non-free-firmware", want, " ")
-            for (j = 1; j <= m; j++) if (!(want[j] in have)) line = line " " want[j]
-            print line comment
-            next
-          }
-        }
-      }
-      { print }
-    ' "$classic" >"$tmp"
-    apply_change "$classic" "$tmp"
-  fi
+add_cuda_repo() {
+  step "Adding NVIDIA's official Debian 13 CUDA repository (cuda-keyring)"
+  apt-get install -y --no-install-recommends ca-certificates curl gnupg
+  local tmp
+  tmp="$(mktemp -d)"
+  curl -fsSL "$CUDA_KEYRING_DEB" -o "$tmp/cuda-keyring.deb"
+  dpkg -i "$tmp/cuda-keyring.deb"
+  rm -rf "$tmp"
 }
 
 install_driver() {
-  step "Installing the NVIDIA open kernel driver (headless)"
+  step "Installing the NVIDIA open kernel driver"
   apt-get update
-  apt-cache show nvidia-open-kernel-dkms >/dev/null 2>&1 ||
-    die "nvidia-open-kernel-dkms is not available; check the Debian 13 apt sources and network."
+  apt-cache show nvidia-open >/dev/null 2>&1 ||
+    die "nvidia-open is not available; check the NVIDIA Debian 13 repo and network."
 
-  # linux-image-amd64 keeps the next boot kernel in step with the headers.
-  # nvidia-driver only recommends (or omits) the CUDA library and nvidia-smi,
-  # so they are listed explicitly. The trailing "-" blocks the closed module.
-  apt-get install -y --no-install-recommends \
-    linux-image-amd64 linux-headers-amd64 firmware-misc-nonfree \
-    nvidia-open-kernel-dkms nvidia-driver \
-    nvidia-smi libcuda1 nvidia-modprobe nvidia-persistenced \
-    nvidia-kernel-dkms-
+  # The official repo ships the latest Turing-capable open driver (620.x),
+  # newer than Debian 13's own 550.x packages. nvidia-driver-cuda provides
+  # nvidia-smi, so do not also install the standalone nvidia-smi package
+  # (it conflicts with nvidia-driver-cuda). linux-image-amd64 keeps the
+  # next boot kernel in step with the headers used by DKMS.
+  apt-get install -y \
+    linux-image-amd64 linux-headers-amd64 \
+    nvidia-open nvidia-persistenced
 }
 
 install_toolkit() {
   step "Installing the NVIDIA Container Toolkit"
-  apt-get install -y --no-install-recommends ca-certificates curl gnupg
   local tmp
   tmp="$(mktemp -d)"
   curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey -o "$tmp/key"
-  gpg --batch --yes --dearmor -o "$KEYRING" "$tmp/key"
-  chmod 0644 "$KEYRING"
+  gpg --batch --yes --dearmor -o "$TOOLKIT_KEYRING" "$tmp/key"
+  chmod 0644 "$TOOLKIT_KEYRING"
   curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list -o "$tmp/list"
-  sed "s#deb https://#deb [signed-by=$KEYRING] https://#g" "$tmp/list" >"$tmp/list.signed"
+  sed "s#deb https://#deb [signed-by=$TOOLKIT_KEYRING] https://#g" "$tmp/list" >"$tmp/list.signed"
   install -m 0644 "$tmp/list.signed" "$TOOLKIT_LIST"
   rm -rf "$tmp"
   apt-get update
@@ -118,6 +71,7 @@ install_toolkit() {
 
 main() {
   [[ "$(uname -s)" == "Linux" ]] || die "this script only runs on Linux."
+  [[ "$(uname -m)" == "x86_64" ]] || die "NVIDIA's debian13/x86_64 repository requires an x86_64 machine."
   [[ $EUID -eq 0 ]] || die "run as root (sudo)."
   export DEBIAN_FRONTEND=noninteractive
 
@@ -133,7 +87,7 @@ main() {
   fi
   secure_boot_warning
 
-  enable_components
+  add_cuda_repo
   install_driver
   install_toolkit
 

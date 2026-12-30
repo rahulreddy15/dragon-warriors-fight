@@ -41,22 +41,22 @@ The script verifies the ISO's SHA-512 checksum, lists only **external physical**
    - **Secure Boot → Disabled** (important so NVIDIA DKMS kernel modules load cleanly without manual MOK signing).
    - **Optional — Restore on AC Power Loss:** set to **Power Off** if you prefer manual startup after power cuts, or **Power On** if you want `ronin-1` to rejoin automatically when grid power stabilizes.
 3. Choose **Install** (text installer) or **Graphical install**:
-   - **Network:** select your Wi-Fi interface (or plug in Ethernet for the fastest install) and connect to the same home `192.168.x.x` Wi-Fi SSID as the Dragon Warriors.
+   - **Network:** plug in wired Ethernet (`eno1` is the onboard Intel Gigabit port) so the machine gets a wired LAN lease from the same router as the Dragon Warriors (the actual build runs wired only, no Wi-Fi).
    - **Hostname:** `ronin-1` (domain name blank).
    - **Root password:** leave **blank** so Debian automatically gives your user `sudo` access.
-   - **User account:** full name `Operator`, short username **`operator`**, strong temporary password (you will disable password reliance once your M5 Pro key is enrolled).
+   - **User account:** full name `Ronin One Operator`, short username **`ronin-1-operator`**, strong temporary password (you will disable password reliance once your M5 Pro key is enrolled).
    - **Disk partitioning:** pick the target SSD for Debian carefully (do not overwrite any disk you want to keep). Use **Guided – use entire disk** (ext4 handles sudden power cuts cleanly with journaling).
-   - **Software selection:** check **ONLY**:
+   - **Software selection:** check:
      - `[x] SSH server`
      - `[x] standard system utilities`
-     - **Uncheck** Debian desktop environment / GNOME / print server — headless keeps all 32 GiB RAM and 8 GB VRAM free for AI workloads.
+     - `[x] Xfce` desktop environment (this build has a local Xfce desktop on X11/LightDM; keep **no Wayland/GNOME** — X11 avoids the NVIDIA GSP regression on recent 620.x drivers). A local desktop is optional; a headless install works too, and the never-sleep settings in Step 4.5 are simply skipped when Xfce/LightDM are absent.
 4. Finish installation, unplug the USB stick, and reboot into Debian.
 
 ---
 
 ## Step 3 · Bootstrap `ronin-1` and connect from your M5 Pro
 
-Log in locally on `ronin-1`'s console as `operator` and run ONE command (use `wget` if `curl` is not installed yet on a fresh minimal Debian):
+Log in locally on `ronin-1`'s console as `ronin-1-operator` and run ONE command (use `wget` if `curl` is not installed yet on a fresh minimal Debian):
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/rahulreddy15/dragon-warriors-fight/main/scripts/ronin-bootstrap.sh | sudo bash
@@ -64,9 +64,9 @@ wget -qO- https://raw.githubusercontent.com/rahulreddy15/dragon-warriors-fight/m
 curl -fsSL https://raw.githubusercontent.com/rahulreddy15/dragon-warriors-fight/main/scripts/ronin-bootstrap.sh | sudo bash
 ```
 
-*(If Wi-Fi didn't auto-connect after install, run `sudo nmtui` → **Activate a connection**, select your home Wi-Fi SSID, enter the passphrase, then run the `curl` line above.)*
+*(If the wired link is not up, check `ip -br link` / `nmcli device status`; this build uses wired `eno1`.)*
 
-`ronin-bootstrap.sh` installs K3s prerequisites, enables `ssh`, configures passwordless `sudo` for `operator`, disables swap, disables desktop sleep/suspend, caps `journald` at 200 MiB (power-cut hygiene), and prints:
+`ronin-bootstrap.sh` installs K3s prerequisites, enables `ssh`, configures passwordless `sudo` for `SUDO_USER` (defaults to `operator` if run as another user), disables swap, masks `sleep.target`/`suspend.target`/`hibernate.target`/`hybrid-sleep.target`, caps `journald` at 200 MiB (power-cut hygiene), and prints:
 - `ronin-1`'s **IPv4 address** and **MAC address** (save the MAC for your router's DHCP reservation batch!)
 - Detected **RTX 2060 Super** PCI device
 - `ronin-1`'s **SSH ED25519 fingerprint**
@@ -74,10 +74,10 @@ curl -fsSL https://raw.githubusercontent.com/rahulreddy15/dragon-warriors-fight/
 Now switch back to your **M5 Pro** (you won't need the PC's keyboard/monitor again!):
 
 ```sh
-./scripts/enroll-ronin.sh <RONIN_1_IP> ronin-1
+./scripts/enroll-ronin.sh <RONIN_1_IP> ronin-1 ronin-1-operator
 ```
 
-Confirm the ED25519 fingerprint matches `ronin-1`'s screen, enter `operator`'s password once, and the script installs `~/.ssh/maclab_admin_ed25519.pub`, adds `Host ronin-1` to `~/.ssh/config`, and verifies `./lab probe ronin-1`.
+Confirm the ED25519 fingerprint matches `ronin-1`'s screen, enter `ronin-1-operator`'s password once, and the script installs `~/.ssh/maclab_admin_ed25519.pub`, adds `Host ronin-1` to `~/.ssh/config`, and verifies `./lab probe ronin-1`.
 
 ---
 
@@ -89,7 +89,7 @@ Run the driver & container toolkit installer over SSH:
 ssh ronin-1 'sudo bash -s' < scripts/ronin-gpu-setup.sh
 ```
 
-This enables Debian 13's `contrib non-free non-free-firmware` repositories, installs `linux-headers-amd64`, `firmware-misc-nonfree`, `nvidia-open-kernel-dkms` + `nvidia-driver` (headless, `--no-install-recommends` — NVIDIA's recommended open kernel module for Turing RTX 2060 Super), and installs the official **`nvidia-container-toolkit`** (which provides `/usr/bin/nvidia-container-runtime` for K3s's embedded `containerd`).
+This adds NVIDIA's official **Debian 13 CUDA repository** with `cuda-keyring` (`https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64`), installs `linux-image-amd64`, `linux-headers-amd64`, `nvidia-open` + `nvidia-persistenced` (verified **620.70.10**, open kernel modules for Turing RTX 2060 Super; `nvidia-driver-cuda` already provides `nvidia-smi`, so the standalone `nvidia-smi` package is intentionally not installed because it conflicts with it), and installs the official **`nvidia-container-toolkit`** (verified **1.20.3**, providing `/usr/bin/nvidia-container-runtime` for K3s's embedded `containerd`).
 
 Reboot `ronin-1` to load the NVIDIA kernel module and verify the GPU:
 
@@ -99,7 +99,76 @@ ssh ronin-1 'sudo reboot'
 ssh ronin-1 'nvidia-smi'
 ```
 
-You should see **`NVIDIA GeForce RTX 2060 SUPER`** with **`8192MiB`** memory.
+You should see **`NVIDIA GeForce RTX 2060 SUPER`** with **`8192MiB`** memory (`NVIDIA-SMI 620.70.10`, CUDA UMD 13.5). The Xorg session on `ronin-1` uses the NVIDIA display driver (`Disp.A: On`), so the local desktop is driven by the RTX 2060 Super.
+
+---
+
+## Step 4.5 · Keep the desktop from sleeping, blanking, or locking (optional, Xfce/LightDM)
+
+`ronin-bootstrap.sh` already masks `sleep.target`, `suspend.target`, `hibernate.target`, and `hybrid-sleep.target`. When Xfce + LightDM are installed, also disable lock/blanking/DPMS in the desktop session (the configuration live on `ronin-1`):
+
+```sh
+ssh ronin-1 'sudo bash -s' <<'EOF'
+set -euo pipefail
+U="ronin-1-operator"
+UID_N="$(id -u "$U")"
+XENV=(env DISPLAY=:0 XDG_RUNTIME_DIR="/run/user/$UID_N")
+
+# 1. Disable light-locker now and on future logins
+sudo -u "$U" "${XENV[@]}" pkill -x light-locker 2>/dev/null || true
+sudo -u "$U" mkdir -p "/home/$U/.config/autostart"
+sudo tee "/home/$U/.config/autostart/light-locker.desktop" >/dev/null <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Hidden=true
+DESKTOP
+sudo chown -R "$U:$U" "/home/$U/.config/autostart"
+
+# 2. Xfce power manager + session: never blank, sleep, or lock
+x() { sudo -u "$U" "${XENV[@]}" xfconf-query "$@"; }
+setp() { # channel property type value
+  if x -c "$1" -p "$2" >/dev/null 2>&1; then
+    x -c "$1" -p "$2" -s "$4"
+  else
+    x -c "$1" -p "$2" -n -t "$3" -s "$4"
+  fi
+}
+setp xfce4-power-manager /xfce4-power-manager/dpms-enabled bool false
+setp xfce4-power-manager /xfce4-power-manager/blank-on-ac int 0
+setp xfce4-power-manager /xfce4-power-manager/dpms-on-ac-sleep int 0
+setp xfce4-power-manager /xfce4-power-manager/dpms-on-ac-off int 0
+setp xfce4-power-manager /xfce4-power-manager/inactivity-on-ac int 0
+setp xfce4-session /shutdown/LockScreen bool false
+sudo -u "$U" "${XENV[@]}" xset s off -dpms s noblank 2>/dev/null || true
+
+# 3. Xorg never blanks (system-wide, applies to LightDM and sessions)
+sudo mkdir -p /etc/X11/xorg.conf.d
+sudo tee /etc/X11/xorg.conf.d/10-no-blank.conf >/dev/null <<'XORG'
+Section "ServerFlags"
+    Option "BlankTime" "0"
+    Option "StandbyTime" "0"
+    Option "SuspendTime" "0"
+    Option "OffTime" "0"
+EndSection
+XORG
+
+# 4. LightDM: Xorg with screensaver off + DPMS disabled, auto-login after reboot
+sudo mkdir -p /etc/lightdm/lightdm.conf.d
+sudo tee /etc/lightdm/lightdm.conf.d/50-maclab-no-blank.conf >/dev/null <<LIGHTDM
+[Seat:*]
+autologin-user=$U
+autologin-user-timeout=0
+xserver-command=X -s 0 -dpms
+LIGHTDM
+EOF
+```
+
+Verify with:
+
+```sh
+ssh ronin-1 'pgrep -af light-locker || echo "light-locker: not running"'
+ssh ronin-1 'sudo -u ronin-1-operator env DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000 xset q | grep -A1 "Screen Saver"'
+```
 
 ---
 
@@ -163,4 +232,4 @@ kubectl delete -f examples/gpu/nvidia-smi-job.yaml
 1. `ronin-1` loses power → K3s marks `ronin-1` `NotReady` after ~40 seconds.
 2. Core services on `dragon-warrior-1/3/4` (API server, CoreDNS, Arena, CNPG, steady jobs) keep running unaffected because they don't tolerate `maclab.power=grid:NoSchedule`.
 3. When power returns and `ronin-1` boots, `k3s-agent` reconnects automatically, `nvidia-device-plugin` re-advertises `nvidia.com/gpu: 1`, and `ollama` resumes with its models still cached on its local SSD PVC.
-4. Add `ronin-1`'s MAC address to `private/dhcp-reservations.txt` so you can reserve its IP on your router along with the Dragon Warriors!
+4. `ronin-1`'s wired MAC address is recorded in `private/dhcp-reservations.txt` for the router DHCP reservation alongside the Dragon Warriors, and LightDM auto-logs into Xfce after boot so the display never sits at a login prompt.
